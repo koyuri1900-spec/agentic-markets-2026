@@ -125,8 +125,9 @@ ETHGlobal Agentic Markets（オンライン開催、2026/12/3〜12/10、個人�
 ## 7. 12/3 より前に済ませる準備（コードは書かない）
 
 - [ ] ETHGlobal Agentic Markets に応募する（**12/3 締切**）
-- [ ] Hedera のテストネット：鍵はセッション内で生成する。ユーザーは、表示されたアドレスに portal.hedera.com の配布ページから HBAR を送る
+- [ ] Hedera テストネットのアカウント：開始日に、ローカルで鍵を生成して `.env` に保存する。表示された EVM アドレスへ、portal.hedera.com の配布ページから HBAR を送る（入金でアカウントが自動作成される）。必要数は、買い手・仲介・weather・tide・port・悪い提供元の6つ。facilitator を自分で立てる場合はさらに1つ
 - [ ] faucet.circle.com で「Hedera Testnet」の USDC を受け取る
 - [ ] Sepolia のテスト ETH を用意する（ENS 登録用）
-- [ ] Anthropic の API キーを確認する（残高は約$200）。登録は request_credential で行う
-- [ ] 秘密鍵と API キーは `.env` に置き、絶対にコミットしない（`.gitignore` を最初に作る）
+- [ ] Anthropic の API キーを `.env` の `ANTHROPIC_API_KEY` に入れる（残高は約$200）
+- [ ] 秘密鍵と API キーは `.env` にだけ置き、絶対にコミットしない（`.gitignore` 設定済み）
+- [ ] ローカルの環境：Node.js 22 以上、pnpm、git
