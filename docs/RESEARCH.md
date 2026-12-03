@@ -70,3 +70,12 @@ ETHGlobal と Devpost の公式ページは、ボット確認で直接読めな�
 - https://docs.x402.org/extensions/bazaar
 - https://ethglobal.com/showcase/agentic-ocean-thckh
 - https://ethglobal.com/showcase/data-context-market-02545
+
+## 12/3 の追加調査（3つのエージェントで並行調査）
+- **ENS 賞の条件が公開**：ENSv2 と AI エージェント。名前は Sepolia かメインネットで解決できること、動く公開デモの URL が必須、飾りは不可。例に「弱いエージェントを淘汰」。ENSv2 は 8 月に Sepolia でベータ公開。道具の版ずれの報告があるので、初日にサブドメイン作成と記録の読み書きだけ先に通す。
+- **先行事例**：Teppi（x402 の窓口に実際に払い、正誤を確認。422 か所中 69 回が誤答なのに課金）、Assay（過去の ETHGlobal、ENS＋Hedera＋検証＋罰則）、稼働監視（x402Scout、x402station）、Coinbase x402 Bazaar、ERC-8004、Vouch、TraceRank、HOL Registry（Hedera）。
+- **過去の入賞の傾向**：実際に動き HashScan で見える（Hedera Apex の Dossier は HCS に数千件の証明）、守りの仕組み、ENS を発見や身元に使う作品（AgentIndex、VeriBond、dignitas）。
+- **競合のジャンル**：料金所（最多）、評判・信頼・身元（混雑）、安全対策、AI の仕事市場、DeFi、予測市場、データ市場、買い物代理、プライバシー、検査・監視（少）、仲介（少）。
+- **実現性**：@x402/hedera 2.33.0（12/1 公開）。Hedera 用の公開の仲介所（x402.org、Launa、Blocky402 のテストネット版）が無料で使える。USDC に対応するかは要確認。「翌日の答え合わせ」は締切に間に合わないので、既知の答えの質問・1〜3時間先の予報・不達の検出を主にする。
+- **受賞の目安（主観）**：ENS 入賞 20〜30%、Hedera 入賞 15〜25%（外部収入ゼロなら 5% 未満）。
+- **Open-Meteo の無料版は非商用のみ**。デモ用の非商用利用と明記するか、気象庁など公共データを使う。
