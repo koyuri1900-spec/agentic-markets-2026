@@ -43,8 +43,6 @@ importers:
         specifier: ~2.33.0
         version: 2.33.0(protobufjs@8.6.6)
 
-  packages/facilitator: {}
-
   packages/provider-weather:
     dependencies:
       '@am/shared':

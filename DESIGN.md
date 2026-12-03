@@ -174,10 +174,17 @@ ETHGlobal Agentic Markets（オンライン開催、2026/12/3〜12/10、個人�
 ## 7. 12/3 より前に済ませる準備（コードは書かない）
 
 - [x] ETHGlobal Agentic Markets に応募する（**12/3 締切**。メールでログインして本人が操作。デポジットを求められたら、払う前に金額を確認する）→ 12/1 提出済み（トラックは From Scratch、ソロ）。審査中。承認されたら本物の ETH を預ける（金額はメールで確認）
-- [ ] Hedera テストネットのアカウント：開始日に、ローカルで鍵を生成して `.env` に保存する。表示された EVM アドレスへ、portal.hedera.com の配布ページから HBAR を送る（入金でアカウントが自動作成される）。必要数は、買い手・仲介・weather・coast・cheap の5つ（12/1 改訂）。facilitator を自分で立てる場合はさらに1つ
-- [ ] faucet.circle.com で「Hedera Testnet」の USDC を受け取る
+- [x] Hedera テストネットのアカウント（12/3 完了。下の「12/3 の実績」）：開始日に、ローカルで鍵を生成して `.env` に保存する。表示された EVM アドレスへ、portal.hedera.com の配布ページから HBAR を送る（入金でアカウントが自動作成される）。必要数は、買い手・仲介・weather・coast・cheap の5つ（12/1 改訂）。facilitator を自分で立てる場合はさらに1つ
+- [x] faucet.circle.com で「Hedera Testnet」の USDC を受け取る（12/3、買い手に 20 USDC。Chrome の自動翻訳を切らないとページが落ちる）
 - [x] Sepolia のテスト ETH を用意する（ENS 登録用）→ 12/1 財布を作り（鍵は .env）、Google Cloud の配布ページで 0.05 ETH を受け取った。住所 0xe014F4fE7191A223E1F2a665C6B95B1fDB2A9391
 - [x] Anthropic の API キーを `.env` の `ANTHROPIC_API_KEY` に入れる（残高は約$200） → 12/1 入力済み・有効を確認
 - [ ] 秘密鍵と API キーは `.env` にだけ置き、絶対にコミットしない（`.gitignore` 設定済み）
 - [ ] ローカルの環境：Node.js 22 以上、pnpm、git
 - [ ] デモ動画の録音の準備：PC のマイクで声が録れるか、静かな部屋を確保できるか
+
+## 8. 12/3 の実績
+- 口座（testnet）：元手 0.0.11708151、買い手 0.0.11708159、調査員 0.0.11708160、天気の売り手 0.0.11708207。いずれも USDC を紐づけ済み。HCS トピック 0.0.11708215。
+- 仲介所（facilitator）は自前で立てず、公開の `https://x402.org/facilitator` を使う（hedera:testnet に対応、手数料もそちらが払う）。予備は Blocky402。
+- **最初の x402 決済に成功**：買い手 → 天気の売り手に 0.001 USDC。https://hashscan.io/testnet/transaction/0.0.9185802@1796266216.154654748
+- 注意：テスト網でも口座作成と紐づけは 1 回約 1 HBAR かかる。配布ページの HBAR は 1 日 1 回（10 HBAR）。coast と bad の売り手の口座は、12/4 に HBAR を受け取ってから作る（`ROLES=COAST,BAD pnpm setup:accounts`）。
+- 動かし方：`pnpm weather`（売り手を起動）→ `pnpm buy`（1 回払って HashScan のリンクを表示）。
