@@ -1,6 +1,7 @@
 // One audit round: buy from every known seller, grade the answers, publish the result on HCS.
 import { hashscanTx } from "@am/shared";
-import { SELLERS } from "./sellers.js";
+import { loadSellers } from "./sellers.js";
+import { writeStatus } from "./ens.js";
 import { buy } from "./pay.js";
 import { gradeWeather, referenceWeather } from "./checks.js";
 import { publish, closeClient, readRecords } from "./hcs.js";
@@ -9,6 +10,8 @@ import { computeReputation } from "./reputation.js";
 const LAT = 35.73, LON = 140.83; // Choshi port
 const rounds = Number(process.argv[2] ?? 1);
 
+const SELLERS = await loadSellers();
+console.log(`sellers from ENS: ${SELLERS.map(s => s.name).join(", ")}`);
 for (let i = 0; i < rounds; i++) {
   for (const s of SELLERS) {
     try {
@@ -30,5 +33,19 @@ for (let i = 0; i < rounds; i++) {
   }
 }
 await new Promise(r => setTimeout(r, 6000)); // let the mirror node catch up
-console.table(computeReputation(await readRecords()));
+const reps = computeReputation(await readRecords());
+console.table(reps);
+// Write each seller's status back to its ENS name, so any agent resolving it sees the verdict.
+if (process.env.ENS_WRITE !== "0") {
+  for (const s of SELLERS) {
+    const r = reps.find(x => x.seller === s.name);
+    if (!r || r.status === s.ensStatus) continue;
+    try {
+      const hash = await writeStatus(s.name, r.status, r.score);
+      console.log(`ENS ${s.name}: status ${s.ensStatus ?? "-"} -> ${r.status}  https://sepolia.etherscan.io/tx/${hash}`);
+    } catch (e) {
+      console.log(`ENS ${s.name}: write failed ${(e as Error).message}`);
+    }
+  }
+}
 closeClient();

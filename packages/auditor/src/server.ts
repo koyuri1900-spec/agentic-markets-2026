@@ -6,10 +6,10 @@ import { HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";
 import { FACILITATOR_URL, NETWORK, hashscanTx, need } from "@am/shared";
 import { readRecords } from "./hcs.js";
-import { computeReputation, RETIRE_BELOW, MIN_AUDITS_TO_RETIRE } from "./reputation.js";
+import { computeReputation, canonical, RETIRE_BELOW, MIN_AUDITS_TO_RETIRE } from "./reputation.js";
 import { LIMITS } from "./checks.js";
 import { buildLedger } from "./ledger.js";
-import { SELLERS } from "./sellers.js";
+import { loadSellers } from "./sellers.js";
 
 const PORT = Number(process.env.AUDITOR_PORT ?? 4200);
 const PRICE = process.env.REPORT_PRICE ?? "$0.002";
@@ -27,7 +27,7 @@ app.get("/page-data", async (_req, res) => {
 
 app.get("/health", (_req, res) => res.json({ ok: true, agent: "auditor", payTo, reportPrice: PRICE }));
 // Free: which sellers are covered (names only). The scores themselves are the paid product.
-app.get("/sellers", (_req, res) => res.json({ sellers: SELLERS.map(s => ({ name: s.name, capability: s.capability })), report: `/report?seller=<name>`, price: PRICE, network: NETWORK }));
+app.get("/sellers", async (_req, res) => res.json({ sellers: (await loadSellers()).map(s => ({ name: s.name, capability: s.capability })), report: `/report?seller=<name>`, price: PRICE, network: NETWORK }));
 // Free: full transparency of the auditor's own economics and its public evidence trail.
 app.get("/ledger", async (_req, res) => res.json(await buildLedger()));
 app.get("/method", (_req, res) => res.json({ hcsTopic: topic, score: "(passed + 1) / (audits + 2)", retireBelow: RETIRE_BELOW, minAuditsToRetire: MIN_AUDITS_TO_RETIRE, limits: LIMITS, trust: "only HCS messages paid by the auditor account are counted; every record carries the x402 payment transaction id" }));
@@ -40,7 +40,7 @@ app.use(
 );
 app.get("/report", async (req, res) => {
   const seller = String(req.query.seller ?? "");
-  const records = (await readRecords()).filter(r => r.seller === seller);
+  const records = (await readRecords()).filter(r => canonical(r.seller) === seller);
   if (!records.length) return res.json({ seller, status: "unknown", note: "no paid audits yet" });
   const [rep] = computeReputation(records);
   res.json({

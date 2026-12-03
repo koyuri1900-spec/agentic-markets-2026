@@ -194,3 +194,9 @@ ETHGlobal Agentic Markets（オンライン開催、2026/12/3〜12/10、個人�
   - 結果：天気の売り手 0.714（active）、悪い売り手 0.143（retired、払い損 0.0025 USDC）。HCS トピック 0.0.11708215 に記録 #1〜#10。
   - 収支の台帳は作者の口座（.env の全口座）からの入金を「own-funding」として収入から除外する。
   - HCS への記録 1 件の手数料は約 0.005 HBAR。調査員の残り約 2.4 HBAR で数百件書ける。
+- **12/3 夜：公開ページと ENS（12/5 の分を前倒し）。**
+  - `pnpm dev` で売り手2つと調査員の窓口を1つのプロセスで起動。公開ページは http://localhost:4200/（収支・売り手の状態・x402 で買うためのコード例）。
+  - ENSv2（Sepolia）に `mysteryshopper-x402.eth` を登録（`pnpm ens:setup`、登録料は Sepolia の練習用 USDC）。サブドメイン `auditor`・`weather`・`bad` に ENSIP-26 形式（agent-context・agent-endpoint[web]）と独自の記録（agentmarket.capability・price・payto・status など）を設定。
+  - 親の名前の `agentmarket.sellers` に売り手の一覧を置き（`scripts/ens-parent.ts`）、**調査員は ENS だけから売り手を発見する**（`packages/auditor/src/ens.ts`、Sepolia に届かない時だけ控えの一覧）。
+  - **調査の後、状態が変わった売り手の ENS 記録を書き換える。** 悪い売り手は `agentmarket.status = retired`（score 0.125）になり、外部の読み取り（`scripts/ens-read.ts`）でも確認。書き換えの取引は Sepolia の 0x53bb…956a（財布 0xe014…9391 の履歴で見られる）
+  - 残り：公開 URL（外部から見られる場所に置く）、PUBLIC_URL を入れて `pnpm ens:setup` をやり直し、Discord で告知、bad と coast の口座（12/4 に HBAR を受け取ってから）。
