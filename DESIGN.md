@@ -188,3 +188,9 @@ ETHGlobal Agentic Markets（オンライン開催、2026/12/3〜12/10、個人�
 - **最初の x402 決済に成功**：買い手 → 天気の売り手に 0.001 USDC。https://hashscan.io/testnet/transaction/0.0.9185802@1796266216.154654748
 - 注意：テスト網でも口座作成と紐づけは 1 回約 1 HBAR かかる。配布ページの HBAR は 1 日 1 回（10 HBAR）。coast と bad の売り手の口座は、12/4 に HBAR を受け取ってから作る（`ROLES=COAST,BAD pnpm setup:accounts`）。
 - 動かし方：`pnpm weather`（売り手を起動）→ `pnpm buy`（1 回払って HashScan のリンクを表示）。
+- **12/3 午後（12/4 の分を前倒し）：覆面調査員が端から端まで動いた。**
+  - `pnpm weather` と `pnpm bad`（売り手2つ）、`pnpm audit-round 3`（調査員が両方から買って採点し、HCS に記録）、`packages/auditor` の `src/server.ts`（調査結果の販売窓口 :4200。`/report` は有料 0.002 USDC、`/sellers`・`/ledger`・`/method` は無料）。
+  - 採点の規則：支払いが決済された／形式が正しい／応答 5 秒以内（決済の約 2.5 秒を含む）／気温 ±2℃・風速 ±10km/h（調査員が自分で Open-Meteo を測って照合）。点数 =(合格+1)/(検査数+2)、4 回以上の検査で 0.4 未満なら退場。
+  - 結果：天気の売り手 0.714（active）、悪い売り手 0.143（retired、払い損 0.0025 USDC）。HCS トピック 0.0.11708215 に記録 #1〜#10。
+  - 収支の台帳は作者の口座（.env の全口座）からの入金を「own-funding」として収入から除外する。
+  - HCS への記録 1 件の手数料は約 0.005 HBAR。調査員の残り約 2.4 HBAR で数百件書ける。
