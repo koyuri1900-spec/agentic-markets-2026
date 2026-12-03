@@ -6,7 +6,10 @@
     "keys": "tsx scripts/make-keys.ts",
     "setup:accounts": "tsx scripts/setup-accounts.ts",
     "weather": "pnpm --filter @am/provider-weather start",
-    "buy": "pnpm --filter @am/buyer start"
+    "buy": "pnpm --filter @am/buyer start",
+    "bad": "pnpm --filter @am/provider-weather start:bad",
+    "auditor": "pnpm --filter @am/auditor start",
+    "audit-round": "pnpm --filter @am/auditor audit-round"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
