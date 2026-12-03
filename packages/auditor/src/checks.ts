@@ -1,7 +1,8 @@
 // Deterministic grading rules. No AI is involved in deciding pass/fail.
 export type CheckResult = { name: string; pass: boolean; detail: string };
 
-export const LIMITS = { latencyMs: 5000, // includes ~2.5s of x402 settlement on Hedera tempToleranceC: 2.0, windToleranceKmh: 10 };
+// latency includes ~2.5s of x402 settlement on Hedera
+export const LIMITS = { latencyMs: 5000, tempToleranceC: 2.0, windToleranceKmh: 10 };
 
 type Weather = { temperatureC?: unknown; windKmh?: unknown; observedAt?: unknown };
 
