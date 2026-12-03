@@ -1,0 +1,20 @@
+{
+  "name": "agentic-markets",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "keys": "tsx scripts/make-keys.ts",
+    "setup:accounts": "tsx scripts/setup-accounts.ts",
+    "facilitator": "pnpm --filter @am/facilitator start",
+    "weather": "pnpm --filter @am/provider-weather start",
+    "buy": "pnpm --filter @am/buyer start"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "@hiero-ledger/sdk": "2.90.1"
+  }
+}

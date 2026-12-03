@@ -1,0 +1,15 @@
+{
+  "name": "@am/shared",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "start": "tsx --env-file=../../.env src/index.ts"
+  },
+  "dependencies": {
+    "@hiero-ledger/sdk": "2.90.1",
+    "@x402/core": "^2.33.0",
+    "@x402/hedera": "^2.33.0",
+    "dotenv": "^18.0.10"
+  }
+}

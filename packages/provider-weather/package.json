@@ -1,0 +1,7 @@
+{
+  "name": "@am/provider-weather",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": { "start": "tsx --env-file=../../.env src/index.ts" }
+}
