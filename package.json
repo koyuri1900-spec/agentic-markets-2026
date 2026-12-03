@@ -9,7 +9,8 @@
     "buy": "pnpm --filter @am/buyer start",
     "bad": "pnpm --filter @am/provider-weather start:bad",
     "auditor": "pnpm --filter @am/auditor start",
-    "audit-round": "pnpm --filter @am/auditor audit-round"
+    "audit-round": "pnpm --filter @am/auditor audit-round",
+    "dev": "tsx --env-file=.env scripts/dev.ts"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

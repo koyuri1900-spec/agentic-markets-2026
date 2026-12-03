@@ -1,4 +1,5 @@
 // The auditor's shop: sells trust reports about sellers via x402, and publishes its ledger for free.
+import { fileURLToPath } from "node:url";
 import express from "express";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { HTTPFacilitatorClient } from "@x402/core/server";
@@ -17,6 +18,12 @@ const topic = need("HCS_TOPIC_ID");
 
 const resourceServer = new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR_URL })).register(NETWORK, new ExactHederaScheme());
 const app = express();
+app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
+// Free summary for the public page: status only; the detailed score and evidence are the paid report.
+app.get("/page-data", async (_req, res) => {
+  const reps = computeReputation(await readRecords());
+  res.json({ topic, ledger: await buildLedger(), sellers: reps.map(({ seller, status, audits, passed, lossUsdc }) => ({ seller, status, audits, passed, lossUsdc })) });
+});
 
 app.get("/health", (_req, res) => res.json({ ok: true, agent: "auditor", payTo, reportPrice: PRICE }));
 // Free: which sellers are covered (names only). The scores themselves are the paid product.
