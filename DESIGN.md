@@ -186,7 +186,7 @@ ETHGlobal Agentic Markets（オンライン開催、2026/12/3〜12/10、個人�
 - 口座（testnet）：元手 0.0.11708151、買い手 0.0.11708159、調査員 0.0.11708160、天気の売り手 0.0.11708207。いずれも USDC を紐づけ済み。HCS トピック 0.0.11708215。
 - 仲介所（facilitator）は自前で立てず、公開の `https://x402.org/facilitator` を使う（hedera:testnet に対応、手数料もそちらが払う）。予備は Blocky402。
 - **最初の x402 決済に成功**：買い手 → 天気の売り手に 0.001 USDC。https://hashscan.io/testnet/transaction/0.0.9185802@1796266216.154654748
-- 注意：テスト網でも口座作成と紐づけは 1 回約 1 HBAR かかる。配布ページの HBAR は 1 日 1 回（10 HBAR）。coast と bad の売り手の口座は、12/4 に HBAR を受け取ってから作る（`ROLES=COAST,BAD pnpm setup:accounts`）。
+- 注意：テスト網でも口座作成と紐づけは 1 回約 1 HBAR かかる。配布ページの HBAR は 1 日 1 回（10 HBAR）。coast と bad の売り手の口座は 12/4 に作成済み（coast 0.0.11727342、bad 0.0.11727344）。
 - 動かし方：`pnpm weather`（売り手を起動）→ `pnpm buy`（1 回払って HashScan のリンクを表示）。
 - **12/3 午後（12/4 の分を前倒し）：覆面調査員が端から端まで動いた。**
   - `pnpm weather` と `pnpm bad`（売り手2つ）、`pnpm audit-round 3`（調査員が両方から買って採点し、HCS に記録）、`packages/auditor` の `src/server.ts`（調査結果の販売窓口 :4200。`/report` は有料 0.002 USDC、`/sellers`・`/ledger`・`/method` は無料）。

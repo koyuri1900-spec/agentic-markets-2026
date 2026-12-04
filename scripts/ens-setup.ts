@@ -88,11 +88,11 @@ const AGENTS: Record<string, { context: string; texts: Record<string, string> }>
   },
   weather: {
     context: "Weather seller: current temperature and wind for a coordinate, sold per request via x402.",
-    texts: { "agent-endpoint[web]": `${env.PUBLIC_URL ?? "http://localhost:4101/"}weather`, "agentmarket.capability": "weather", "agentmarket.price": "0.001 USDC", "agentmarket.payto": env.HEDERA_WEATHER_ACCOUNT_ID, "agentmarket.network": "hedera:testnet", "agentmarket.status": "active" },
+    texts: { "agent-endpoint[web]": `${env.PUBLIC_URL ?? "http://localhost:4101/"}weather`, "agentmarket.capability": "weather", "agentmarket.price": "0.001 USDC", "agentmarket.payto": env.HEDERA_WEATHER_ACCOUNT_ID, "agentmarket.network": "hedera:testnet" },
   },
   bad: {
     context: "Cheap weather seller (deliberately unreliable test seller).",
-    texts: { "agent-endpoint[web]": `${env.PUBLIC_URL ?? "http://localhost:4103/"}weather`, "agentmarket.capability": "weather", "agentmarket.price": "0.0005 USDC", "agentmarket.payto": env.HEDERA_BAD_ACCOUNT_ID ?? env.HEDERA_OPERATOR_ACCOUNT_ID, "agentmarket.network": "hedera:testnet", "agentmarket.status": "active" },
+    texts: { "agent-endpoint[web]": `${env.PUBLIC_URL ?? "http://localhost:4103/"}weather`, "agentmarket.capability": "weather", "agentmarket.price": "0.0005 USDC", "agentmarket.payto": env.HEDERA_BAD_ACCOUNT_ID ?? env.HEDERA_OPERATOR_ACCOUNT_ID, "agentmarket.network": "hedera:testnet" },
   },
 };
 for (const [sub, a] of Object.entries(AGENTS)) {
