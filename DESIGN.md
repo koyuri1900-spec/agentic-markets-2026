@@ -200,3 +200,6 @@ ETHGlobal Agentic Markets（オンライン開催、2026/12/3〜12/10、個人�
   - 親の名前の `agentmarket.sellers` に売り手の一覧を置き（`scripts/ens-parent.ts`）、**調査員は ENS だけから売り手を発見する**（`packages/auditor/src/ens.ts`、Sepolia に届かない時だけ控えの一覧）。
   - **調査の後、状態が変わった売り手の ENS 記録を書き換える。** 悪い売り手は `agentmarket.status = retired`（score 0.125）になり、外部の読み取り（`scripts/ens-read.ts`）でも確認。書き換えの取引は Sepolia の 0x53bb…956a（財布 0xe014…9391 の履歴で見られる）
   - 残り：公開 URL（外部から見られる場所に置く）、PUBLIC_URL を入れて `pnpm ens:setup` をやり直し、Discord で告知、bad と coast の口座（12/4 に HBAR を受け取ってから）。
+- **12/4：外部公開。** Cloudflare の一時トンネル（`D:\Claude作業\プログラム\ハッカソン\tools\cloudflared\cloudflared.exe`、リポジトリ外）で、入口 `scripts/gateway.ts`（:4000）を公開。`/s/weather/…` と `/s/bad/…` は売り手、それ以外は調査員の窓口と公開ページ。公開 URL で x402 の支払いと、ENS 経由の調査（HCS #13・#14）を確認。
+  - 注意：一時トンネルの URL は起動し直すたびに変わり、この PC が動いている間だけ見られる。変わったら `.env` の PUBLIC_URL を直して `pnpm ens:setup` をやり直す。提出前に固定の置き場所（Cloudflare のアカウントなど）を検討。
+  - 起動手順：`pnpm dev` → `tools\cloudflared\cloudflared.exe tunnel --url http://localhost:4000`。
