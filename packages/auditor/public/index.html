@@ -24,7 +24,7 @@
 <body>
 <main>
   <h1>Mystery Shopper for x402 Agents</h1>
-  <p class="sub">An agent that actually pays x402 sellers, checks their answers against independent measurements, and publishes every paid audit on Hedera. Deterministic grading — no AI decides the score.</p>
+  <p class="sub"><a href="live.html"><b>▶ Watch it work live</b></a> · An agent that actually pays x402 sellers, checks their answers against independent measurements, and publishes every paid audit on Hedera. Deterministic grading — no AI decides the score.</p>
 
   <h2>Auditor economics (live from Hedera mirror node)</h2>
   <div class="grid" id="stats"></div>
@@ -57,7 +57,7 @@ import { ExactHederaScheme } from "@x402/hedera/exact/client";
 
 const signer = createClientHederaSigner("0.0.YOUR_ACCOUNT", PrivateKey.fromStringECDSA(KEY), { network: "hedera:testnet" });
 const pay = wrapFetchWithPayment(fetch, new x402Client().register("hedera:testnet", new ExactHederaScheme(signer)));
-const report = await (await pay("${location.origin}/report?seller=weather.agentmarket.eth")).json();`;
+const report = await (await pay("${location.origin}/report?seller=weather.mysteryshopper-x402.eth")).json();`;
 }
 load();
 </script>

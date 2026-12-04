@@ -2,12 +2,20 @@
 // plus each seller's own records); the static list is only a fallback when Sepolia is unreachable.
 import { discoverSellers, ENS_PARENT } from "./ens.js";
 
-export type Seller = { id: string; name: string; capability: string; url: string; ensStatus?: string };
+export type Seller = { id: string; name: string; capability: string; url: string; ensUrl?: string; ensStatus?: string; price?: string; payTo?: string };
 
 const FALLBACK: Seller[] = [
   { id: "weather", name: `weather.${ENS_PARENT}`, capability: "weather", url: process.env.WEATHER_URL ?? "http://localhost:4101/weather" },
   { id: "bad", name: `bad.${ENS_PARENT}`, capability: "weather", url: process.env.BAD_URL ?? "http://localhost:4103/weather" },
 ];
+
+// The endpoint is always taken from ENS. When the auditor runs on the same machine as our own
+// public gateway, it calls that gateway locally instead of going out and back through the tunnel.
+const LOCAL_GATEWAY = process.env.LOCAL_GATEWAY ?? "http://localhost:4000/";
+const viaLocal = (url: string) => {
+  const pub = process.env.PUBLIC_URL;
+  return pub && process.env.PREFER_LOCAL !== "0" && url.startsWith(pub) ? LOCAL_GATEWAY + url.slice(pub.length) : url;
+};
 
 let cache: { at: number; list: Seller[] } | undefined;
 export async function loadSellers(): Promise<Seller[]> {
@@ -15,7 +23,7 @@ export async function loadSellers(): Promise<Seller[]> {
   try {
     const found = (await discoverSellers()).filter(s => s.url);
     if (!found.length) throw new Error("no sellers in ENS");
-    cache = { at: Date.now(), list: found.map(s => ({ id: s.name.split(".")[0]!, name: s.name, capability: s.capability, url: s.url, ensStatus: s.status })) };
+    cache = { at: Date.now(), list: found.map(s => ({ id: s.name.split(".")[0]!, name: s.name, capability: s.capability, url: viaLocal(s.url), ensUrl: s.url, ensStatus: s.status, price: s.price, payTo: s.payTo })) };
     return cache.list;
   } catch (e) {
     console.warn(`ENS discovery failed (${(e as Error).message}); using fallback list`);

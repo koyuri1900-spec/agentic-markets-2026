@@ -17,7 +17,15 @@ export function ownAccounts(): Set<string> {
   return new Set(Object.entries(process.env).filter(([k]) => /^HEDERA_[A-Z]+_ACCOUNT_ID$/.test(k)).map(([, v]) => v!));
 }
 
-export async function buildLedger() {
+let ledgerCache: { at: number; value: Awaited<ReturnType<typeof computeLedger>> } | undefined;
+/** Cached for 20 s, because the public page polls it. */
+export async function buildLedger(fresh = false) {
+  if (!fresh && ledgerCache && Date.now() - ledgerCache.at < 20_000) return ledgerCache.value;
+  ledgerCache = { at: Date.now(), value: await computeLedger() };
+  return ledgerCache.value;
+}
+
+async function computeLedger() {
   const me = need("HEDERA_AUDITOR_ACCOUNT_ID");
   const own = ownAccounts();
   const txs: Tx[] = [];

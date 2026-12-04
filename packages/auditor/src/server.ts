@@ -10,6 +10,8 @@ import { computeReputation, canonical, RETIRE_BELOW, MIN_AUDITS_TO_RETIRE } from
 import { LIMITS } from "./checks.js";
 import { buildLedger } from "./ledger.js";
 import { loadSellers } from "./sellers.js";
+import { auditSeller, SPOT, type Step } from "./audit.js";
+import { finishRound } from "./round.js";
 
 const PORT = Number(process.env.AUDITOR_PORT ?? 4200);
 const PRICE = process.env.REPORT_PRICE ?? "$0.002";
@@ -32,6 +34,46 @@ app.get("/sellers", async (_req, res) => res.json({ sellers: (await loadSellers(
 app.get("/ledger", async (_req, res) => res.json(await buildLedger()));
 app.get("/method", (_req, res) => res.json({ hcsTopic: topic, score: "(passed + 1) / (audits + 2)", retireBelow: RETIRE_BELOW, minAuditsToRetire: MIN_AUDITS_TO_RETIRE, limits: LIMITS, trust: "only HCS messages paid by the auditor account are counted; every record carries the x402 payment transaction id" }));
 
+// Live view (free to watch): the latest sellers and audits, and a button that runs one audit round
+// while streaming every step (discover in ENS -> pay -> compare -> grade -> HCS -> ENS) to the browser.
+app.get("/live/state", async (_req, res) => {
+  const [sellers, records] = await Promise.all([loadSellers(), readRecords()]);
+  const reps = computeReputation(records);
+  res.json({
+    spot: SPOT, topic, cooldownSec: Math.max(0, Math.ceil((lastRun + COOLDOWN_MS - Date.now()) / 1000)), running,
+    sellers: sellers.map(s => ({ ...s, rep: reps.find(r => r.seller === s.name) ?? null })),
+    recent: records.slice(-12).reverse().map(r => ({ seq: r.seq, seller: canonical(r.seller), ok: r.ok, fails: r.fails, ms: r.ms, amount: r.amount, got: r.got ?? null, ref: r.ref ?? null, at: r.consensusAt, payment: hashscanTx(r.payTx) })),
+  });
+});
+
+const COOLDOWN_MS = Number(process.env.LIVE_COOLDOWN_SEC ?? 60) * 1000; // each round spends real testnet funds
+let running = false, lastRun = 0;
+app.get("/live/run", async (req, res) => {
+  res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
+  const send = (e: Step | Record<string, unknown>) => res.write(`data: ${JSON.stringify(e)}
+
+`);
+  if (running || Date.now() - lastRun < COOLDOWN_MS) {
+    send({ step: "busy", waitSec: running ? null : Math.ceil((lastRun + COOLDOWN_MS - Date.now()) / 1000) });
+    return res.end();
+  }
+  running = true; lastRun = Date.now();
+  try {
+    const sellers = await loadSellers();
+    send({ step: "start", sellers: sellers.map(s => s.name), spot: SPOT });
+    for (const s of sellers) await auditSeller(s, send);
+    send({ step: "scoring" });
+    const { reps, ensChanges } = await finishRound(sellers);
+    send({ step: "scores", reps, ensChanges });
+  } catch (e) {
+    send({ step: "error", seller: "-", message: (e as Error).message });
+  } finally {
+    running = false;
+    send({ step: "done" });
+    res.end();
+  }
+});
+
 app.use(
   paymentMiddleware(
     { "GET /report": { accepts: [{ scheme: "exact", price: PRICE, network: NETWORK, payTo }], description: "Trust report on an x402 seller: score, status, money lost to bad answers, and paid-audit evidence on Hedera", mimeType: "application/json" } },
@@ -40,7 +82,7 @@ app.use(
 );
 app.get("/report", async (req, res) => {
   const seller = String(req.query.seller ?? "");
-  const records = (await readRecords()).filter(r => canonical(r.seller) === seller);
+  const records = (await readRecords()).filter(r => canonical(r.seller) === canonical(seller));
   if (!records.length) return res.json({ seller, status: "unknown", note: "no paid audits yet" });
   const [rep] = computeReputation(records);
   res.json({

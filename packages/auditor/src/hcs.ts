@@ -12,6 +12,8 @@ export type AuditRecord = {
   fails: string[]; // names of failed checks
   ms: number; // latency
   ts: string;
+  got?: { t: number | null; w: number | null }; // seller's answer (temperature C, wind km/h), so anyone can re-check
+  ref?: { t: number; w: number }; // the auditor's own reference measurement
 };
 
 let client: Client | undefined;
@@ -33,9 +35,21 @@ export function closeClient() {
   client?.close();
 }
 
-/** Reads every record on the topic. Only messages paid for by the auditor account are trusted. */
-export async function readRecords(topicId = need("HCS_TOPIC_ID"), auditor = need("HEDERA_AUDITOR_ACCOUNT_ID")) {
-  const out: (AuditRecord & { seq: number; consensusAt: string })[] = [];
+type Stored = AuditRecord & { seq: number; consensusAt: string };
+let cache: { at: number; key: string; list: Stored[] } | undefined;
+
+/** Reads every record on the topic. Only messages paid for by the auditor account are trusted.
+ *  Results are cached for 20 s (the public page polls); pass fresh=true right after publishing. */
+export async function readRecords(topicId = need("HCS_TOPIC_ID"), auditor = need("HEDERA_AUDITOR_ACCOUNT_ID"), fresh = false): Promise<Stored[]> {
+  const key = `${topicId}/${auditor}`;
+  if (!fresh && cache && cache.key === key && Date.now() - cache.at < 20_000) return cache.list;
+  const list = await fetchRecords(topicId, auditor);
+  cache = { at: Date.now(), key, list };
+  return list;
+}
+
+async function fetchRecords(topicId: string, auditor: string) {
+  const out: Stored[] = [];
   let next: string | null = `/topics/${topicId}/messages?limit=100&order=asc`;
   while (next) {
     const page = (await (await fetch(`${MIRROR}${next.replace(/^\/api\/v1/, "")}`)).json()) as {

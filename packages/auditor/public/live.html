@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live audit — Mystery Shopper for x402 Agents</title>
+<style>
+  :root { --bg:#f6f4ef; --ink:#1b1b1b; --mute:#6b6b6b; --line:#d9d4c7; --ok:#1f7a4d; --warn:#a86a00; --bad:#b3261e; --card:#fffdf8; --accent:#2b4c7e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141414; --ink:#ecebe6; --mute:#9a978f; --line:#2e2c28; --card:#1c1b19; --ok:#5cc792; --warn:#e0a640; --bad:#ef7a72; --accent:#8fb3ea; } }
+  * { box-sizing:border-box } body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI","Yu Gothic UI",sans-serif }
+  main { max-width:1100px; margin:0 auto; padding:28px 16px 64px }
+  h1 { font:700 28px/1.15 Georgia,serif; margin:0 0 4px } .sub { color:var(--mute); margin:0 0 18px }
+  h2 { font:600 13px/1 ui-sans-serif,system-ui; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); margin:30px 0 10px }
+  .ja { color:var(--mute); font-size:12px; font-weight:400; letter-spacing:0; text-transform:none; margin-left:6px }
+  .bar { display:flex; gap:12px; align-items:center; flex-wrap:wrap }
+  button { font:600 15px/1 inherit; padding:12px 18px; border-radius:10px; border:1px solid var(--accent); background:var(--accent); color:var(--bg); cursor:pointer }
+  button:disabled { opacity:.45; cursor:default }
+  .cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px }
+  .card h3 { margin:0 0 2px; font:600 16px/1.3 ui-monospace,monospace; word-break:break-all }
+  .meta { color:var(--mute); font-size:13px; word-break:break-all }
+  .pill { padding:2px 9px; border-radius:99px; font-size:12px; font-weight:700; border:1px solid currentColor; white-space:nowrap }
+  .active{color:var(--ok)} .probation{color:var(--warn)} .retired{color:var(--bad)} .unknown{color:var(--mute)}
+  .score { font:700 30px/1 ui-monospace,monospace; margin:10px 0 2px }
+  ol.steps { list-style:none; margin:14px 0 0; padding:0; border-top:1px solid var(--line) }
+  ol.steps li { padding:8px 0; border-bottom:1px dashed var(--line); font-size:14px; display:grid; grid-template-columns:22px 1fr; gap:6px }
+  ol.steps li .ic { font-weight:700 } .pass{color:var(--ok)} .fail{color:var(--bad)} .wait{color:var(--mute)}
+  .cmp { display:grid; grid-template-columns:auto 1fr 1fr; gap:2px 12px; font:13px ui-monospace,monospace; margin-top:4px }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden }
+  th,td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); font-size:13px } th { color:var(--mute); font-weight:600; font-size:12px }
+  td.num { font-family:ui-monospace,monospace } .wrap { overflow-x:auto } a { color:inherit }
+  #log { font:12px ui-monospace,monospace; color:var(--mute); white-space:pre-wrap; max-height:160px; overflow:auto }
+</style>
+</head>
+<body>
+<main>
+  <h1>Watch the mystery shopper work</h1>
+  <p class="sub">覆面調査員の動きを、その場で見るページ · The auditor finds sellers in ENS, pays them with x402 on Hedera, checks the answer against its own measurement, records the result on HCS, and updates the seller's ENS status. <a href="./">← overview</a></p>
+
+  <div class="bar">
+    <button id="run">▶ Run one audit round<span class="ja" style="color:inherit">1回調べる</span></button>
+    <span id="hint" class="meta"></span>
+  </div>
+
+  <h2>Sellers found in ENS<span class="ja">ENS から見つけた売り手</span></h2>
+  <div class="cols" id="sellers"></div>
+
+  <h2>Recent paid audits on Hedera<span class="ja">これまでの調査記録（HCS）</span></h2>
+  <div class="wrap"><table><thead><tr><th>#</th><th>Seller</th><th>Result</th><th>Seller said<br><span class="ja">売り手の答え</span></th><th>Auditor measured<br><span class="ja">本物の値</span></th><th>Time</th><th>Payment</th></tr></thead><tbody id="recent"></tbody></table></div>
+  <p class="meta" id="topic"></p>
+  <h2>Event log<span class="ja">動きの記録</span></h2>
+  <div class="card" id="log">—</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const usdc = units => (Number(units)/1e6).toString();
+const short = s => s.length > 34 ? s.slice(0, 18) + '…' + s.slice(-10) : s;
+const JA = { paid:'支払い', delivered:'答えが届いた', latency:'速さ', temperature:'気温', wind:'風速' };
+let state = null; const live = {}; // per-seller step list during a run
+
+function stepsHtml(name) {
+  const st = live[name]; if (!st) return '';
+  return `<ol class="steps">${st.map(x => `<li><span class="ic ${x.cls}">${x.ic}</span><span>${x.html}</span></li>`).join('')}</ol>`;
+}
+function renderSellers() {
+  if (!state) return;
+  $('sellers').innerHTML = state.sellers.map(s => {
+    const r = s.rep; const status = r?.status ?? 'unknown';
+    return `<div class="card" id="card-${esc(s.id)}">
+      <div class="bar" style="justify-content:space-between"><h3>${esc(s.name)}</h3><span class="pill ${status}">${status}</span></div>
+      <div class="meta">${esc(s.price || '')} · pays to ${esc(s.payTo || '?')} · ENS status: <b>${esc(s.ensStatus || '-')}</b></div>
+      <div class="meta">endpoint (from ENS): ${esc(s.ensUrl || s.url)}</div>
+      <div class="score">${r ? r.score.toFixed(3) : '—'}</div>
+      <div class="meta">score = (passed+1)/(audits+2) · ${r ? `${r.passed}/${r.audits} passed · lost ${r.lossUsdc} USDC to bad answers` : 'not audited yet'}</div>
+      ${stepsHtml(s.name)}
+    </div>`;
+  }).join('');
+}
+function renderRecent() {
+  $('recent').innerHTML = state.recent.map(r => `<tr>
+    <td class="num">${r.seq}</td><td>${esc(r.seller.split('.')[0])}</td>
+    <td class="${r.ok ? 'pass' : 'fail'}"><b>${r.ok ? 'PASS' : 'FAIL'}</b>${r.ok ? '' : ' ' + esc(r.fails.join(', '))}</td>
+    <td class="num">${r.got ? `${r.got.t ?? '—'} °C · ${r.got.w ?? '—'} km/h` : '—'}</td>
+    <td class="num">${r.ref ? `${r.ref.t} °C · ${r.ref.w} km/h` : '—'}</td>
+    <td class="num">${r.ms} ms</td><td><a href="${esc(r.payment)}" target="_blank">${usdc(r.amount)} USDC ↗</a></td></tr>`).join('');
+  $('topic').innerHTML = `Every row is a message on <a target="_blank" href="https://hashscan.io/testnet/topic/${esc(state.topic)}">HCS topic ${esc(state.topic)} ↗</a>, paid by the auditor and carrying the x402 payment id. Spot: ${esc(state.spot.name)} (${state.spot.lat}, ${state.spot.lon}).`;
+}
+async function refresh() {
+  state = await (await fetch('live/state')).json();
+  renderSellers(); renderRecent();
+  const b = $('run');
+  if (!b.dataset.running) {
+    b.disabled = state.running || state.cooldownSec > 0;
+    $('hint').textContent = state.running ? 'A round is running…' : state.cooldownSec > 0 ? `Next round possible in ${state.cooldownSec}s (each round spends testnet funds)` : 'Each round buys once from every seller (testnet USDC).';
+  }
+}
+function log(t) { const l = $('log'); l.textContent = (l.textContent === '—' ? '' : l.textContent) + new Date().toLocaleTimeString() + '  ' + t + '\n'; l.scrollTop = l.scrollHeight; }
+function push(name, ic, cls, html) { (live[name] ??= []).push({ ic, cls, html }); renderSellers(); }
+
+$('run').onclick = () => {
+  const b = $('run'); b.disabled = true; b.dataset.running = '1'; $('hint').textContent = 'Running… 調査中';
+  for (const k in live) delete live[k];
+  const es = new EventSource('live/run');
+  es.onmessage = m => {
+    const e = JSON.parse(m.data);
+    switch (e.step) {
+      case 'busy': log(e.waitSec ? `please wait ${e.waitSec}s` : 'another round is running'); break;
+      case 'start': log(`round started: ${e.sellers.join(', ')}`); break;
+      case 'discover': push(e.seller, '1', 'wait', `Found in ENS <span class="ja">ENS で発見</span><br><span class="meta">${esc(e.price || '')} → ${esc(e.payTo || '')}</span>`); log(`${e.seller}: found in ENS`); break;
+      case 'unpaid': push(e.seller, '!', 'fail', `No payment settled (HTTP ${e.status}) — not recorded`); break;
+      case 'paid': push(e.seller, '2', 'pass', `Paid ${usdc(e.amount)} USDC via x402 <span class="ja">支払い完了</span> · <a target="_blank" href="${esc(e.link)}">HashScan ↗</a> · ${e.ms} ms`); log(`${e.seller}: paid ${usdc(e.amount)} USDC`); break;
+      case 'answer': {
+        const g = e.got || {};
+        push(e.seller, '3', 'wait', `Answer vs own measurement <span class="ja">答えと本物の値を比べる</span><div class="cmp"><span></span><b>seller</b><b>auditor</b><span>temp</span><span>${esc(g.temperatureC ?? '—')} °C</span><span>${e.ref.temperatureC} °C</span><span>wind</span><span>${esc(g.windKmh ?? '—')} km/h</span><span>${e.ref.windKmh} km/h</span></div>${g.note ? `<span class="meta">seller said: "${esc(g.note)}"</span>` : ''}`);
+        break; }
+      case 'graded': push(e.seller, e.ok ? '✓' : '✗', e.ok ? 'pass' : 'fail', `<b>${e.ok ? 'PASS' : 'FAIL'}</b> <span class="ja">${e.ok ? '合格' : '不合格'}</span><br>${e.checks.map(c => `<span class="${c.pass ? 'pass' : 'fail'}">${c.pass ? '✓' : '✗'} ${esc(c.name)}</span><span class="ja">${JA[c.name] || ''}</span> <span class="meta">${esc(c.detail)}</span>`).join('<br>')}`); log(`${e.seller}: ${e.ok ? 'PASS' : 'FAIL'}`); break;
+      case 'recorded': push(e.seller, '4', 'pass', `Recorded on Hedera HCS #${esc(e.seq)} <span class="ja">公開台帳に記録</span> · <a target="_blank" href="${esc(e.link)}">topic ↗</a>`); break;
+      case 'error': push(e.seller, '!', 'fail', `Error: ${esc(e.message)}`); log(`error: ${e.message}`); break;
+      case 'scoring': log('recomputing scores from HCS…'); break;
+      case 'scores':
+        for (const c of e.ensChanges) { push(c.seller, '5', c.error ? 'fail' : 'pass', c.error ? `ENS update failed: ${esc(c.error)}` : `ENS status updated <span class="ja">ENS を書き換え</span>: <b>${esc(c.from)} → ${esc(c.to)}</b> · <a target="_blank" href="${esc(c.link)}">Etherscan ↗</a>`); log(`ENS ${c.seller}: ${c.from} -> ${c.to}`); }
+        for (const r of e.reps) if (!e.ensChanges.find(c => c.seller === r.seller) && live[r.seller]) push(r.seller, '5', 'wait', `Score now ${r.score} (${r.status}); ENS unchanged <span class="ja">ENS はそのまま</span>`);
+        break;
+      case 'done': es.close(); delete b.dataset.running; log('round finished'); refresh(); break;
+    }
+  };
+  es.onerror = () => { es.close(); delete b.dataset.running; refresh(); };
+};
+refresh(); setInterval(() => { if (!$('run').dataset.running) refresh(); }, 15000);
+</script>
+</body>
+</html>

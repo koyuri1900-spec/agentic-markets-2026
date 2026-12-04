@@ -8,7 +8,7 @@ import { FACILITATOR_URL, NETWORK } from "@am/shared";
 
 const PORT = Number(process.env.BAD_PORT ?? 4103);
 const PRICE = process.env.BAD_PRICE ?? "$0.0005"; // cheaper than the honest seller, to look attractive
-// Until the BAD account exists, payments go to the operator account (builder-owned; not counted as revenue).
+// Falls back to the operator account only if the BAD account was never created.
 const payTo = process.env.HEDERA_BAD_ACCOUNT_ID ?? process.env.HEDERA_OPERATOR_ACCOUNT_ID!;
 
 const resourceServer = new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR_URL })).register(
