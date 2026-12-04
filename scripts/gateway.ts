@@ -5,7 +5,7 @@
 import http from "node:http";
 
 const ROUTES: [string, number][] = [["/s/weather", 4101], ["/s/bad", 4103]];
-const PORT = Number(process.env.GATEWAY_PORT ?? 4000);
+const PORT = Number(process.env.PORT ?? process.env.GATEWAY_PORT ?? 4000);
 
 http
   .createServer((req, res) => {

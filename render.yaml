@@ -1,0 +1,15 @@
+# Render blueprint: one free web service runs the gateway, both sellers and the auditor.
+# Secrets (keys, account ids) are set in the Render dashboard, never in this file.
+services:
+  - type: web
+    name: mysteryshopper-x402
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    startCommand: pnpm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: AUDIT_EVERY_MIN
+        value: "60"
