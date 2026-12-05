@@ -21,7 +21,7 @@
 ---
 
 ## 場面1（0:00〜0:25）実況ページの上部
-**画面：** 実況ページ。2つの売り手のカードが見えている。
+**画面：** 実況ページ。売り手のカード（自作2つ＋他チーム2つ）が見えている。
 
 > AI agents can now buy data from other agents with x402.
 > But before paying, an agent cannot know if the seller is honest.
@@ -59,20 +59,20 @@
 
 （訳：点数は公開記録だけから計算し、AI は判定しない。正しい答え1回あたりの実質の値段を見てほしい。安い売り手は定価が半額でも、実際は約4倍高い。安物は高くつく。）
 
-## 場面5（2:25〜2:50）ENS の書き換え
-**画面：** ENS アプリで `bad.mysteryshopper-x402.eth` のテキスト記録を見せる（status = retired）。ENS アプリで表示できない場合は、実況ページのカードの「ENS status: retired」を指せばよい。
+## 場面5（2:25〜2:50）ENS の判定
+**画面：** ENS アプリで `bad.mysteryshopper-x402.eth` のテキスト記録を見せる（agentmarket.verdict = overpriced）。ENS アプリで表示できない場合は、実況ページのカードの「ENS verdict: overpriced」を指せばよい。
 
-> When a seller's score falls too low, the auditor writes "retired" into the seller's own ENS record.
-> So any agent that resolves this name can avoid it, without trusting me.
+> Nobody is banned. The auditor writes a cost verdict into each seller's own ENS record: fair, or overpriced.
+> Any agent that resolves this name can compare the real cost, without trusting me. A bad seller simply loses its buyers.
 
-（訳：点数が低すぎると、調査員は売り手自身の ENS 記録に「退場」と書き込む。だから、この名前を引いた AI は誰でも、私を信用しなくても避けられる。）
+（訳：誰も追放はしない。調査員は売り手自身の ENS 記録に「適正」か「割高」かの判定を書く。この名前を引いた AI は誰でも、私を信用せずに実質の値段を比べられる。悪い売り手は、ただ客を失っていく。）
 
 ## 場面6（2:50〜3:15）お金の流れと締め
 **画面：** 概要ページ `localhost:4000/`（収支と、買い方のコード例）。
 
 > The auditor earns by selling trust reports to other agents, for 0.002 USDC, also through x402.
-> Weather is just the test bench. The same auditor works for price feeds, uptime, and forecasts.
+> Weather is just the test bench. The auditor already buys and checks real sellers from another team in this hackathon — and every audit is real revenue for them.
 > Trust between agents should come from paid, public evidence — not from ratings.
 > Thank you.
 
-（訳：調査員は、他の AI に信用レポートを 0.002 USDC で売って稼ぐ。これも x402。天気は試験台にすぎず、価格・稼働状況・予報にも使える。AI 同士の信頼は、評価の星ではなく、お金を払った公開の証拠から生まれるべきだ。ありがとうございました。）
+（訳：調査員は、他の AI に信用レポートを 0.002 USDC で売って稼ぐ。これも x402。天気は試験台にすぎず、すでにこの大会の他のチームの売り手も実際に買って調べている。その支払いは彼らの本物の収入になる。AI 同士の信頼は、評価の星ではなく、お金を払った公開の証拠から生まれるべきだ。ありがとうございました。）
