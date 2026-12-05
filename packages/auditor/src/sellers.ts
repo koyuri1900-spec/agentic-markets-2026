@@ -14,7 +14,11 @@ const FALLBACK: Seller[] = [
 const LOCAL_GATEWAY = process.env.LOCAL_GATEWAY ?? "http://localhost:4000/";
 const viaLocal = (url: string) => {
   const pub = process.env.PUBLIC_URL;
-  return pub && process.env.PREFER_LOCAL !== "0" && url.startsWith(pub) ? LOCAL_GATEWAY + url.slice(pub.length) : url;
+  if (process.env.PREFER_LOCAL === "0") return url;
+  if (pub && url.startsWith(pub)) return LOCAL_GATEWAY + url.slice(pub.length);
+  // our quick-tunnel URL changes on restart; an endpoint on an older tunnel still means our own gateway
+  const m = url.match(/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/(s\/.*)$/);
+  return m ? LOCAL_GATEWAY + m[1] : url;
 };
 
 let cache: { at: number; list: Seller[] } | undefined;
