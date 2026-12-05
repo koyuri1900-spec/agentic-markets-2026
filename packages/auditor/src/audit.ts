@@ -3,7 +3,7 @@
 import { hashscanTx } from "@am/shared";
 import type { Seller } from "./sellers.js";
 import { buy } from "./pay.js";
-import { gradeWeather, referenceWeather, type CheckResult } from "./checks.js";
+import { gradeWeather, referenceWeather, type CheckResult, type Reference } from "./checks.js";
 import { publish, type AuditRecord } from "./hcs.js";
 
 export const SPOT = { lat: 35.73, lon: 140.83, name: "Choshi port" };
@@ -12,7 +12,7 @@ export type Step =
   | { step: "discover"; seller: string; url: string; price?: string; payTo?: string; ensStatus?: string }
   | { step: "paid"; seller: string; amount: string; payTo: string; payTx: string; link: string; ms: number }
   | { step: "unpaid"; seller: string; status: number }
-  | { step: "answer"; seller: string; got: unknown; ref: { temperatureC: number; windKmh: number } }
+  | { step: "answer"; seller: string; got: unknown; ref: Reference }
   | { step: "graded"; seller: string; ok: boolean; checks: CheckResult[] }
   | { step: "recorded"; seller: string; seq: string; link: string }
   | { step: "error"; seller: string; message: string };
@@ -35,7 +35,7 @@ export async function auditSeller(s: Seller, emit: (e: Step) => void = () => {})
     const num = (v: unknown) => (typeof v === "number" ? v : null);
     const rec: AuditRecord = {
       v: 1, seller: s.name, payTo: p.payTo ?? "?", payTx: p.payTx, amount: p.amount ?? "0", ok: fails.length === 0, fails, ms: p.ms, ts: new Date().toISOString(),
-      got: { t: num(b.temperatureC), w: num(b.windKmh) }, ref: { t: ref.temperatureC, w: ref.windKmh },
+      got: { t: num(b.temperatureC), w: num(b.windKmh) }, ref: { t: ref.temperatureC, w: ref.windKmh, src: ref.station ?? ref.source },
     };
     const { topicSeq } = await publish(rec);
     emit({ step: "recorded", seller: s.name, seq: topicSeq, link: `https://hashscan.io/testnet/topic/${process.env.HCS_TOPIC_ID}` });

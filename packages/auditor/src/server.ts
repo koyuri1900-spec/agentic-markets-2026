@@ -24,7 +24,7 @@ app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
 // Free summary for the public page: status only; the detailed score and evidence are the paid report.
 app.get("/page-data", async (_req, res) => {
   const reps = computeReputation(await readRecords());
-  res.json({ topic, ledger: await buildLedger(), sellers: reps.map(({ seller, status, audits, passed, lossUsdc }) => ({ seller, status, audits, passed, lossUsdc })) });
+  res.json({ topic, ledger: await buildLedger(), sellers: reps.map(({ seller, status, audits, passed, lossUsdc, priceUsdc, effectivePriceUsdc }) => ({ seller, status, audits, passed, lossUsdc, priceUsdc, effectivePriceUsdc })) });
 });
 
 app.get("/health", (_req, res) => res.json({ ok: true, agent: "auditor", payTo, reportPrice: PRICE }));
@@ -32,7 +32,7 @@ app.get("/health", (_req, res) => res.json({ ok: true, agent: "auditor", payTo, 
 app.get("/sellers", async (_req, res) => res.json({ sellers: (await loadSellers()).map(s => ({ name: s.name, capability: s.capability })), report: `/report?seller=<name>`, price: PRICE, network: NETWORK }));
 // Free: full transparency of the auditor's own economics and its public evidence trail.
 app.get("/ledger", async (_req, res) => res.json(await buildLedger()));
-app.get("/method", (_req, res) => res.json({ hcsTopic: topic, score: "(passed + 1) / (audits + 2)", retireBelow: RETIRE_BELOW, minAuditsToRetire: MIN_AUDITS_TO_RETIRE, limits: LIMITS, trust: "only HCS messages paid by the auditor account are counted; every record carries the x402 payment transaction id" }));
+app.get("/method", (_req, res) => res.json({ hcsTopic: topic, score: "recency-weighted (passed + 1) / (audits + 2); each older audit weighs 0.9x", effectivePrice: "list price / score = cost of one good answer", retireBelow: RETIRE_BELOW, minAuditsToRetire: MIN_AUDITS_TO_RETIRE, limits: LIMITS, trust: "only HCS messages paid by the auditor account are counted; every record carries the x402 payment transaction id" }));
 
 // Live view (free to watch): the latest sellers and audits, and a button that runs one audit round
 // while streaming every step (discover in ENS -> pay -> compare -> grade -> HCS -> ENS) to the browser.

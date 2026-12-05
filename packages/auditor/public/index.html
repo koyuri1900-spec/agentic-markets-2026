@@ -24,13 +24,13 @@
 <body>
 <main>
   <h1>Mystery Shopper for x402 Agents</h1>
-  <p class="sub"><a href="live.html"><b>▶ Watch it work live</b></a> · An agent that actually pays x402 sellers, checks their answers against independent measurements, and publishes every paid audit on Hedera. Deterministic grading — no AI decides the score.</p>
+  <p class="sub"><a href="live.html"><b>▶ Watch it work live</b></a> · An agent that actually pays x402 sellers, checks their answers against official observations (JMA AMeDAS), and publishes every paid audit on Hedera. Deterministic grading — no AI decides the score.</p>
 
   <h2>Auditor economics (live from Hedera mirror node)</h2>
   <div class="grid" id="stats"></div>
 
   <h2>Sellers under audit</h2>
-  <div class="wrap"><table><thead><tr><th>Seller (ENS)</th><th>Status</th><th>Audits</th><th>Passed</th><th>Lost to bad answers</th></tr></thead><tbody id="sellers"></tbody></table></div>
+  <div class="wrap"><table><thead><tr><th>Seller (ENS)</th><th>Status</th><th>Audits</th><th>Passed</th><th>Lost to bad answers</th><th>List price</th><th>Real cost per good answer</th></tr></thead><tbody id="sellers"></tbody></table></div>
   <p class="sub" style="margin-top:8px">Full report with score and paid-audit evidence: <code>GET /report?seller=&lt;name&gt;</code> — 0.002 USDC via x402 on <code>hedera:testnet</code>. Evidence trail: <a id="topic" target="_blank">HCS topic</a>.</p>
 
   <h2>Buy a report from your agent</h2>
@@ -48,7 +48,7 @@ async function load() {
     ['Own funding (not revenue)', fmt(s.ownFundingUsdc)+' USDC'],
   ].map(([k,v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('');
   document.getElementById('sellers').innerHTML = d.sellers.map(r =>
-    `<tr><td>${r.seller}</td><td><span class="pill ${r.status}">${r.status}</span></td><td class="num">${r.audits}</td><td class="num">${r.passed}</td><td class="num">${fmt(r.lossUsdc)} USDC</td></tr>`).join('');
+    `<tr><td>${r.seller}</td><td><span class="pill ${r.status}">${r.status}</span></td><td class="num">${r.audits}</td><td class="num">${r.passed}</td><td class="num">${fmt(r.lossUsdc)} USDC</td><td class="num">${fmt(r.priceUsdc)}</td><td class="num"><b>${fmt(r.effectivePriceUsdc)}</b></td></tr>`).join('');
   const t = document.getElementById('topic'); t.href = `https://hashscan.io/testnet/topic/${d.topic}`; t.textContent = `HCS topic ${d.topic}`;
   document.getElementById('snippet').textContent =
 `import { wrapFetchWithPayment, x402Client } from "@x402/fetch";

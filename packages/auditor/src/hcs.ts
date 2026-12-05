@@ -13,7 +13,7 @@ export type AuditRecord = {
   ms: number; // latency
   ts: string;
   got?: { t: number | null; w: number | null }; // seller's answer (temperature C, wind km/h), so anyone can re-check
-  ref?: { t: number; w: number }; // the auditor's own reference measurement
+  ref?: { t: number; w: number; src?: string }; // the auditor's reference (official JMA observation)
 };
 
 let client: Client | undefined;

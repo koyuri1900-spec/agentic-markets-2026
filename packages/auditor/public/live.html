@@ -35,7 +35,7 @@
 <body>
 <main>
   <h1>Watch the mystery shopper work</h1>
-  <p class="sub">覆面調査員の動きを、その場で見るページ · The auditor finds sellers in ENS, pays them with x402 on Hedera, checks the answer against its own measurement, records the result on HCS, and updates the seller's ENS status. <a href="./">← overview</a></p>
+  <p class="sub">覆面調査員の動きを、その場で見るページ · The auditor finds sellers in ENS, pays them with x402 on Hedera, checks the answer against the official JMA observation, records the result on HCS, and updates the seller's ENS status. <a href="./">← overview</a></p>
 
   <div class="bar">
     <button id="run">▶ Run one audit round<span class="ja" style="color:inherit">1回調べる</span></button>
@@ -46,7 +46,7 @@
   <div class="cols" id="sellers"></div>
 
   <h2>Recent paid audits on Hedera<span class="ja">これまでの調査記録（HCS）</span></h2>
-  <div class="wrap"><table><thead><tr><th>#</th><th>Seller</th><th>Result</th><th>Seller said<br><span class="ja">売り手の答え</span></th><th>Auditor measured<br><span class="ja">本物の値</span></th><th>Time</th><th>Payment</th></tr></thead><tbody id="recent"></tbody></table></div>
+  <div class="wrap"><table><thead><tr><th>#</th><th>Seller</th><th>Result</th><th>Seller said<br><span class="ja">売り手の答え</span></th><th>Official observation<br><span class="ja">本物の値（気象庁）</span></th><th>Time</th><th>Payment</th></tr></thead><tbody id="recent"></tbody></table></div>
   <p class="meta" id="topic"></p>
   <h2>Event log<span class="ja">動きの記録</span></h2>
   <div class="card" id="log">—</div>
@@ -71,8 +71,12 @@ function renderSellers() {
       <div class="bar" style="justify-content:space-between"><h3>${esc(s.name)}</h3><span class="pill ${status}">${status}</span></div>
       <div class="meta">${esc(s.price || '')} · pays to ${esc(s.payTo || '?')} · ENS status: <b>${esc(s.ensStatus || '-')}</b></div>
       <div class="meta">endpoint (from ENS): ${esc(s.ensUrl || s.url)}</div>
-      <div class="score">${r ? r.score.toFixed(3) : '—'}</div>
-      <div class="meta">score = (passed+1)/(audits+2) · ${r ? `${r.passed}/${r.audits} passed · lost ${r.lossUsdc} USDC to bad answers` : 'not audited yet'}</div>
+      <div class="bar" style="gap:28px">
+        <div><div class="score">${r ? r.score.toFixed(3) : '—'}</div><div class="meta">score <span class="ja">点数</span></div></div>
+        <div><div class="score">${r ? r.priceUsdc : '—'}</div><div class="meta">list price <span class="ja">定価</span></div></div>
+        <div><div class="score ${r && r.effectivePriceUsdc > r.priceUsdc * 2 ? 'fail' : ''}">${r ? r.effectivePriceUsdc : '—'}</div><div class="meta">real cost of one good answer <span class="ja">実質の値段</span></div></div>
+      </div>
+      <div class="meta">${r ? `${r.passed}/${r.audits} passed · lost ${r.lossUsdc} USDC to bad answers · recent audits count more` : 'not audited yet'}</div>
       ${stepsHtml(s.name)}
     </div>`;
   }).join('');
@@ -82,7 +86,7 @@ function renderRecent() {
     <td class="num">${r.seq}</td><td>${esc(r.seller.split('.')[0])}</td>
     <td class="${r.ok ? 'pass' : 'fail'}"><b>${r.ok ? 'PASS' : 'FAIL'}</b>${r.ok ? '' : ' ' + esc(r.fails.join(', '))}</td>
     <td class="num">${r.got ? `${r.got.t ?? '—'} °C · ${r.got.w ?? '—'} km/h` : '—'}</td>
-    <td class="num">${r.ref ? `${r.ref.t} °C · ${r.ref.w} km/h` : '—'}</td>
+    <td class="num">${r.ref ? `${r.ref.t} °C · ${r.ref.w} km/h` : '—'}${r.ref && r.ref.src ? `<br><span class="meta">${esc(r.ref.src)}</span>` : ''}</td>
     <td class="num">${r.ms} ms</td><td><a href="${esc(r.payment)}" target="_blank">${usdc(r.amount)} USDC ↗</a></td></tr>`).join('');
   $('topic').innerHTML = `Every row is a message on <a target="_blank" href="https://hashscan.io/testnet/topic/${esc(state.topic)}">HCS topic ${esc(state.topic)} ↗</a>, paid by the auditor and carrying the x402 payment id. Spot: ${esc(state.spot.name)} (${state.spot.lat}, ${state.spot.lon}).`;
 }
@@ -113,7 +117,7 @@ $('run').onclick = () => {
       case 'paid': push(e.seller, '2', 'pass', `Paid ${usdc(e.amount)} USDC via x402 <span class="ja">支払い完了</span> · <a target="_blank" href="${esc(e.link)}">HashScan ↗</a> · ${e.ms} ms`); log(`${e.seller}: paid ${usdc(e.amount)} USDC`); break;
       case 'answer': {
         const g = e.got || {};
-        push(e.seller, '3', 'wait', `Answer vs own measurement <span class="ja">答えと本物の値を比べる</span><div class="cmp"><span></span><b>seller</b><b>auditor</b><span>temp</span><span>${esc(g.temperatureC ?? '—')} °C</span><span>${e.ref.temperatureC} °C</span><span>wind</span><span>${esc(g.windKmh ?? '—')} km/h</span><span>${e.ref.windKmh} km/h</span></div>${g.note ? `<span class="meta">seller said: "${esc(g.note)}"</span>` : ''}`);
+        push(e.seller, '3', 'wait', `Answer vs own measurement <span class="ja">答えと本物の値を比べる</span><div class="cmp"><span></span><b>seller</b><b>auditor</b><span>temp</span><span>${esc(g.temperatureC ?? '—')} °C</span><span>${e.ref.temperatureC} °C</span><span>wind</span><span>${esc(g.windKmh ?? '—')} km/h</span><span>${e.ref.windKmh} km/h</span></div><span class="meta">reference: ${esc(e.ref.source)}${e.ref.station ? ' · ' + esc(e.ref.station) : ''}${e.ref.observedAt ? ' · ' + esc(e.ref.observedAt.slice(11,16)) : ''}</span>${g.note ? `<span class="meta">seller said: "${esc(g.note)}"</span>` : ''}`);
         break; }
       case 'graded': push(e.seller, e.ok ? '✓' : '✗', e.ok ? 'pass' : 'fail', `<b>${e.ok ? 'PASS' : 'FAIL'}</b> <span class="ja">${e.ok ? '合格' : '不合格'}</span><br>${e.checks.map(c => `<span class="${c.pass ? 'pass' : 'fail'}">${c.pass ? '✓' : '✗'} ${esc(c.name)}</span><span class="ja">${JA[c.name] || ''}</span> <span class="meta">${esc(c.detail)}</span>`).join('<br>')}`); log(`${e.seller}: ${e.ok ? 'PASS' : 'FAIL'}`); break;
       case 'recorded': push(e.seller, '4', 'pass', `Recorded on Hedera HCS #${esc(e.seq)} <span class="ja">公開台帳に記録</span> · <a target="_blank" href="${esc(e.link)}">topic ↗</a>`); break;

@@ -28,7 +28,7 @@ export async function discoverSellers(parent = ENS_PARENT): Promise<EnsSeller[]>
 }
 
 /** Writes `agentmarket.status` (and score) on a seller's subname. Needs the name owner's Sepolia key. */
-export async function writeStatus(name: string, status: string, score: number) {
+export async function writeStatus(name: string, status: string, score: number, effectivePriceUsdc?: number) {
   const pk = process.env.SEPOLIA_PRIVATE_KEY!;
   const account = privateKeyToAccount((pk.startsWith("0x") ? pk : `0x${pk}`) as Hex);
   const chain = addEnsContracts(sepolia);
@@ -39,6 +39,7 @@ export async function writeStatus(name: string, status: string, score: number) {
     texts: [
       { key: "agentmarket.status", value: status },
       { key: "agentmarket.score", value: score.toFixed(3) },
+      ...(effectivePriceUsdc ? [{ key: "agentmarket.effective-price", value: `${effectivePriceUsdc} USDC per good answer` }] : []),
       { key: "agentmarket.audited-by", value: `auditor.${ENS_PARENT}` },
     ],
   } as never);

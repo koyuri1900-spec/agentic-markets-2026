@@ -16,7 +16,7 @@ export async function finishRound(sellers: Seller[], waitMs = 6000) {
       if (!r || r.status === s.ensStatus) continue;
       const c: EnsChange = { seller: s.name, from: s.ensStatus || "-", to: r.status, score: r.score };
       try {
-        c.link = `https://sepolia.etherscan.io/tx/${await writeStatus(s.name, r.status, r.score)}`;
+        c.link = `https://sepolia.etherscan.io/tx/${await writeStatus(s.name, r.status, r.score, r.effectivePriceUsdc)}`;
         s.ensStatus = r.status;
       } catch (e) {
         c.error = (e as Error).message;
