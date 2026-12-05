@@ -18,7 +18,8 @@ for (let i = 0; i < rounds; i++) {
     });
   }
 }
-const { reps, ensChanges } = await finishRound(SELLERS);
+const { reps, ensChanges, ledgerSeq } = await finishRound(SELLERS);
+if (ledgerSeq) console.log(`books published on HCS #${ledgerSeq}`);
 console.table(reps);
 for (const c of ensChanges) console.log(`ENS ${c.seller}: ${c.from} -> ${c.to}${c.link ? "  " + c.link : ""}${c.error ? "  failed: " + c.error : ""}`);
 closeClient();

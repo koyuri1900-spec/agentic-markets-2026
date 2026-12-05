@@ -1,10 +1,11 @@
 // Deterministic grading rules. No AI is involved in deciding pass/fail.
+import { MIRROR, USDC_TOKEN_ID } from "@am/shared";
 export type CheckResult = { name: string; pass: boolean; detail: string };
 
 // latency includes ~2.5s of x402 settlement on Hedera
 // The reference is an official ground observation, while sellers may use weather models, so honest
 // sellers can differ a little: the tolerances allow for that, but not for made-up numbers.
-export const LIMITS = { latencyMs: 5000, tempToleranceC: 3.0, windToleranceKmh: 12 };
+export const LIMITS = { latencyMs: 5000, genericLatencyMs: 10000, tempToleranceC: 3.0, windToleranceKmh: 12 };
 
 type Weather = { temperatureC?: unknown; windKmh?: unknown; observedAt?: unknown };
 
@@ -62,6 +63,40 @@ export function gradeWeather(
     out.push({ name: "wind", pass: dw <= LIMITS.windToleranceKmh, detail: `seller ${body!.windKmh} vs ref ${ref.windKmh} (±${LIMITS.windToleranceKmh})` });
   } else {
     out.push({ name: "temperature", pass: false, detail: "not delivered" }, { name: "wind", pass: false, detail: "not delivered" });
+  }
+  return out;
+}
+
+/** Did the seller take exactly the quoted price? Read the settled transfer from the public mirror node. */
+export async function chargedAsQuoted(payTx: string, payTo: string, amount: string, asset = USDC_TOKEN_ID): Promise<CheckResult> {
+  const [acct, ts] = payTx.split("@");
+  const id = `${acct}-${ts!.replace(".", "-")}`;
+  for (let i = 0; i < 8; i++) {
+    const r = await fetch(`${MIRROR}/transactions/${id}`);
+    if (r.ok) {
+      const t = ((await r.json()) as { transactions: { token_transfers?: { token_id: string; account: string; amount: number }[]; transfers?: { account: string; amount: number }[] }[] }).transactions[0];
+      const got = asset === "0.0.0" || asset === "HBAR"
+        ? (t?.transfers ?? []).filter(x => x.account === payTo && x.amount > 0).reduce((s, x) => s + x.amount, 0)
+        : (t?.token_transfers ?? []).filter(x => x.token_id === asset && x.account === payTo && x.amount > 0).reduce((s, x) => s + x.amount, 0);
+      const ok = String(got) === String(amount);
+      return { name: "charged as quoted", pass: ok, detail: `quote ${amount}, ledger shows ${got} to ${payTo}` };
+    }
+    await new Promise(res => setTimeout(res, 1500));
+  }
+  return { name: "charged as quoted", pass: false, detail: "settlement not found on the mirror node" };
+}
+
+/** Checks that apply to any x402 seller: paid, answer delivered, in the advertised shape, fast enough. */
+export function gradeGeneric(status: number, body: unknown, latencyMs: number, paid: boolean, expectKeys?: string[]): CheckResult[] {
+  const delivered = status >= 200 && status < 300 && body !== undefined && body !== null && (typeof body !== "object" || Object.keys(body as object).length > 0);
+  const out: CheckResult[] = [
+    { name: "paid", pass: paid, detail: paid ? "payment settled on Hedera" : "no settlement" },
+    { name: "delivered", pass: delivered, detail: delivered ? `JSON answer (HTTP ${status})` : `no usable answer (HTTP ${status})` },
+    { name: "latency", pass: latencyMs <= LIMITS.genericLatencyMs, detail: `${latencyMs} ms (limit ${LIMITS.genericLatencyMs})` },
+  ];
+  if (expectKeys?.length) {
+    const missing = delivered && typeof body === "object" ? expectKeys.filter(k => !(k in (body as object))) : expectKeys;
+    out.push({ name: "as advertised", pass: missing.length === 0, detail: missing.length ? `missing ${missing.join(", ")} (promised in the seller's own x402 listing)` : `has ${expectKeys.join(", ")} as promised` });
   }
   return out;
 }

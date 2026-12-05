@@ -1,14 +1,16 @@
 // After a round: recompute reputation from HCS and write changed statuses back to ENS.
-import { readRecords } from "./hcs.js";
+import { readRecords, publish } from "./hcs.js";
+import { buildLedger } from "./ledger.js";
 import { computeReputation } from "./reputation.js";
-import { writeStatus } from "./ens.js";
+import { writeVerdict } from "./ens.js";
 import type { Seller } from "./sellers.js";
 
 export type EnsChange = { seller: string; from: string; to: string; score: number; link?: string; error?: string };
 
 export async function finishRound(sellers: Seller[], waitMs = 6000) {
   await new Promise(r => setTimeout(r, waitMs)); // let the mirror node catch up
-  const reps = computeReputation(await readRecords(undefined, undefined, true));
+  const capOf = (n: string) => sellers.find(s => s.name === n)?.capability;
+  const reps = computeReputation(await readRecords(undefined, undefined, true), capOf);
   const ensChanges: EnsChange[] = [];
   if (process.env.ENS_WRITE !== "0") {
     for (const s of sellers) {
@@ -16,7 +18,7 @@ export async function finishRound(sellers: Seller[], waitMs = 6000) {
       if (!r || r.status === s.ensStatus) continue;
       const c: EnsChange = { seller: s.name, from: s.ensStatus || "-", to: r.status, score: r.score };
       try {
-        c.link = `https://sepolia.etherscan.io/tx/${await writeStatus(s.name, r.status, r.score, r.effectivePriceUsdc)}`;
+        c.link = `https://sepolia.etherscan.io/tx/${await writeVerdict(s.name, r.status, r.score, r.effectivePriceUsdc)}`;
         s.ensStatus = r.status;
       } catch (e) {
         c.error = (e as Error).message;
@@ -24,5 +26,11 @@ export async function finishRound(sellers: Seller[], waitMs = 6000) {
       ensChanges.push(c);
     }
   }
-  return { reps, ensChanges };
+  // Publish the auditor's books on HCS too, so its profit and loss is part of the public record.
+  let ledgerSeq: string | undefined;
+  try {
+    const l = (await buildLedger(true)).summary;
+    ({ topicSeq: ledgerSeq } = await publish({ v: 1, kind: "ledger", account: process.env.HEDERA_AUDITOR_ACCOUNT_ID!, revenueExternalUsdc: l.revenueExternalUsdc, auditPurchasesUsdc: l.auditPurchasesUsdc, networkFeesHbar: l.networkFeesHbar, ownFundingUsdc: l.ownFundingUsdc, ts: new Date().toISOString() }));
+  } catch { /* the books are also always available at /ledger */ }
+  return { reps, ensChanges, ledgerSeq };
 }

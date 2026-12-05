@@ -94,6 +94,16 @@ const AGENTS: Record<string, { context: string; texts: Record<string, string> }>
     context: "Cheap weather seller (deliberately unreliable test seller).",
     texts: { "agent-endpoint[web]": env.PUBLIC_URL ? `${env.PUBLIC_URL}s/bad/weather` : "http://localhost:4103/weather", "agentmarket.capability": "weather", "agentmarket.price": "0.0005 USDC", "agentmarket.payto": env.HEDERA_BAD_ACCOUNT_ID ?? env.HEDERA_OPERATOR_ACCOUNT_ID, "agentmarket.network": "hedera:testnet" },
   },
+  // Sellers run by other teams (found in the h402 marketplace / its facilitator's x402 bazaar).
+  // We list them in our directory so buyers can find them and see our audit verdict next to them.
+  "h402-search": {
+    context: "Knowledge search over Hedera and x402 docs, sold per call via x402. Operated by the h402 team (not us); listed and audited by auditor.mysteryshopper-x402.eth.",
+    texts: { "agent-endpoint[web]": "https://supplier.h402.007575.xyz/search", "agentmarket.method": "POST", "agentmarket.capability": "search", "agentmarket.price": "0.01 USDC", "agentmarket.payto": "0.0.11734922", "agentmarket.network": "hedera:testnet", "agentmarket.operator": "h402 (another team)" },
+  },
+  "h402-extract": {
+    context: "Structured field extraction from documents, sold per call via x402. Operated by the h402 team (not us); listed and audited by auditor.mysteryshopper-x402.eth.",
+    texts: { "agent-endpoint[web]": "https://supplier.h402.007575.xyz/extract", "agentmarket.method": "POST", "agentmarket.capability": "extract", "agentmarket.price": "0.01 USDC", "agentmarket.payto": "0.0.11734922", "agentmarket.network": "hedera:testnet", "agentmarket.operator": "h402 (another team)" },
+  },
 };
 for (const [sub, a] of Object.entries(AGENTS)) {
   const key = `ENS_SUB_${sub.toUpperCase()}`;

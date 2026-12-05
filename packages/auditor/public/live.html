@@ -20,7 +20,7 @@
   .card h3 { margin:0 0 2px; font:600 16px/1.3 ui-monospace,monospace; word-break:break-all }
   .meta { color:var(--mute); font-size:13px; word-break:break-all }
   .pill { padding:2px 9px; border-radius:99px; font-size:12px; font-weight:700; border:1px solid currentColor; white-space:nowrap }
-  .active{color:var(--ok)} .probation{color:var(--warn)} .retired{color:var(--bad)} .unknown{color:var(--mute)}
+  .active,.fair{color:var(--ok)} .probation{color:var(--warn)} .retired,.overpriced{color:var(--bad)} .unknown{color:var(--mute)}
   .score { font:700 30px/1 ui-monospace,monospace; margin:10px 0 2px }
   ol.steps { list-style:none; margin:14px 0 0; padding:0; border-top:1px solid var(--line) }
   ol.steps li { padding:8px 0; border-bottom:1px dashed var(--line); font-size:14px; display:grid; grid-template-columns:22px 1fr; gap:6px }
@@ -35,7 +35,7 @@
 <body>
 <main>
   <h1>Watch the mystery shopper work</h1>
-  <p class="sub">覆面調査員の動きを、その場で見るページ · The auditor finds sellers in ENS, pays them with x402 on Hedera, checks the answer against the official JMA observation, records the result on HCS, and updates the seller's ENS status. <a href="./">← overview</a></p>
+  <p class="sub">覆面調査員の動きを、その場で見るページ · The auditor finds sellers in ENS, pays them with x402 on Hedera, checks the answer against the official JMA observation, records the result on HCS, and writes a cost verdict (fair / overpriced) into the seller's ENS record. <a href="./">← overview</a></p>
 
   <div class="bar">
     <button id="run">▶ Run one audit round<span class="ja" style="color:inherit">1回調べる</span></button>
@@ -69,7 +69,7 @@ function renderSellers() {
     const r = s.rep; const status = r?.status ?? 'unknown';
     return `<div class="card" id="card-${esc(s.id)}">
       <div class="bar" style="justify-content:space-between"><h3>${esc(s.name)}</h3><span class="pill ${status}">${status}</span></div>
-      <div class="meta">${esc(s.price || '')} · pays to ${esc(s.payTo || '?')} · ENS status: <b>${esc(s.ensStatus || '-')}</b></div>
+      <div class="meta">${esc(s.price || '')} · pays to ${esc(s.payTo || '?')} · ENS verdict: <b>${esc(s.ensStatus || '-')}</b>${s.operator ? ` · run by <b>${esc(s.operator)}</b>` : ''}</div>
       <div class="meta">endpoint (from ENS): ${esc(s.ensUrl || s.url)}</div>
       <div class="bar" style="gap:28px">
         <div><div class="score">${r ? r.score.toFixed(3) : '—'}</div><div class="meta">score <span class="ja">点数</span></div></div>
@@ -124,7 +124,7 @@ $('run').onclick = () => {
       case 'error': push(e.seller, '!', 'fail', `Error: ${esc(e.message)}`); log(`error: ${e.message}`); break;
       case 'scoring': log('recomputing scores from HCS…'); break;
       case 'scores':
-        for (const c of e.ensChanges) { push(c.seller, '5', c.error ? 'fail' : 'pass', c.error ? `ENS update failed: ${esc(c.error)}` : `ENS status updated <span class="ja">ENS を書き換え</span>: <b>${esc(c.from)} → ${esc(c.to)}</b> · <a target="_blank" href="${esc(c.link)}">Etherscan ↗</a>`); log(`ENS ${c.seller}: ${c.from} -> ${c.to}`); }
+        for (const c of e.ensChanges) { push(c.seller, '5', c.error ? 'fail' : 'pass', c.error ? `ENS update failed: ${esc(c.error)}` : `ENS verdict updated <span class="ja">ENS を書き換え</span>: <b>${esc(c.from)} → ${esc(c.to)}</b> · <a target="_blank" href="${esc(c.link)}">Etherscan ↗</a>`); log(`ENS ${c.seller}: ${c.from} -> ${c.to}`); }
         for (const r of e.reps) if (!e.ensChanges.find(c => c.seller === r.seller) && live[r.seller]) push(r.seller, '5', 'wait', `Score now ${r.score} (${r.status}); ENS unchanged <span class="ja">ENS はそのまま</span>`);
         break;
       case 'done': es.close(); delete b.dataset.running; log('round finished'); refresh(); break;

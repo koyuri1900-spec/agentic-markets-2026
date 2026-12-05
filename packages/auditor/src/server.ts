@@ -6,7 +6,7 @@ import { HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";
 import { FACILITATOR_URL, NETWORK, hashscanTx, need } from "@am/shared";
 import { readRecords } from "./hcs.js";
-import { computeReputation, canonical, RETIRE_BELOW, MIN_AUDITS_TO_RETIRE } from "./reputation.js";
+import { computeReputation, canonical, MIN_AUDITS_TO_RETIRE } from "./reputation.js";
 import { LIMITS } from "./checks.js";
 import { buildLedger } from "./ledger.js";
 import { loadSellers } from "./sellers.js";
@@ -23,7 +23,8 @@ const app = express();
 app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
 // Free summary for the public page: status only; the detailed score and evidence are the paid report.
 app.get("/page-data", async (_req, res) => {
-  const reps = computeReputation(await readRecords());
+  const sellers = await loadSellers();
+  const reps = computeReputation(await readRecords(), n => sellers.find(s => s.name === n)?.capability);
   res.json({ topic, ledger: await buildLedger(), sellers: reps.map(({ seller, status, audits, passed, lossUsdc, priceUsdc, effectivePriceUsdc }) => ({ seller, status, audits, passed, lossUsdc, priceUsdc, effectivePriceUsdc })) });
 });
 
@@ -32,13 +33,13 @@ app.get("/health", (_req, res) => res.json({ ok: true, agent: "auditor", payTo, 
 app.get("/sellers", async (_req, res) => res.json({ sellers: (await loadSellers()).map(s => ({ name: s.name, capability: s.capability })), report: `/report?seller=<name>`, price: PRICE, network: NETWORK }));
 // Free: full transparency of the auditor's own economics and its public evidence trail.
 app.get("/ledger", async (_req, res) => res.json(await buildLedger()));
-app.get("/method", (_req, res) => res.json({ hcsTopic: topic, score: "recency-weighted (passed + 1) / (audits + 2); each older audit weighs 0.9x", effectivePrice: "list price / score = cost of one good answer", retireBelow: RETIRE_BELOW, minAuditsToRetire: MIN_AUDITS_TO_RETIRE, limits: LIMITS, trust: "only HCS messages paid by the auditor account are counted; every record carries the x402 payment transaction id" }));
+app.get("/method", (_req, res) => res.json({ hcsTopic: topic, score: "recency-weighted (passed + 1) / (audits + 2); each older audit weighs 0.9x", effectivePrice: "list price / score = cost of one good answer", verdict: "overpriced if real cost > 2x list price or > 2x the best seller of the same kind; probation under 4 audits", minAudits: MIN_AUDITS_TO_RETIRE, limits: LIMITS, trust: "only HCS messages paid by the auditor account are counted; every record carries the x402 payment transaction id" }));
 
 // Live view (free to watch): the latest sellers and audits, and a button that runs one audit round
 // while streaming every step (discover in ENS -> pay -> compare -> grade -> HCS -> ENS) to the browser.
 app.get("/live/state", async (_req, res) => {
   const [sellers, records] = await Promise.all([loadSellers(), readRecords()]);
-  const reps = computeReputation(records);
+  const reps = computeReputation(records, n => sellers.find(s => s.name === n)?.capability);
   res.json({
     spot: SPOT, topic, cooldownSec: Math.max(0, Math.ceil((lastRun + COOLDOWN_MS - Date.now()) / 1000)), running,
     sellers: sellers.map(s => ({ ...s, rep: reps.find(r => r.seller === s.name) ?? null })),
@@ -84,10 +85,12 @@ app.get("/report", async (req, res) => {
   const seller = String(req.query.seller ?? "");
   const records = (await readRecords()).filter(r => canonical(r.seller) === canonical(seller));
   if (!records.length) return res.json({ seller, status: "unknown", note: "no paid audits yet" });
-  const [rep] = computeReputation(records);
+  const sellers = await loadSellers();
+  const capOf = (n: string) => sellers.find(s => s.name === n)?.capability;
+  const rep = computeReputation(await readRecords(), capOf).find(r => r.seller === canonical(seller))!;
   res.json({
     ...rep,
-    recommendation: rep.status === "retired" ? "avoid" : rep.status === "probation" ? "use with caution (few audits)" : "ok to buy",
+    recommendation: rep.status === "overpriced" ? `overpriced: one good answer really costs ${rep.effectivePriceUsdc} USDC (list ${rep.priceUsdc})` : rep.status === "probation" ? "few audits so far: use with caution" : "fair: real cost close to the list price",
     recent: records.slice(-5).map(r => ({ ok: r.ok, fails: r.fails, ms: r.ms, paid: r.amount, payment: hashscanTx(r.payTx), hcsSeq: r.seq })),
     evidence: `https://hashscan.io/testnet/topic/${topic}`,
   });

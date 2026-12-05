@@ -11,7 +11,7 @@ const RPC = process.env.SEPOLIA_RPC ?? "https://ethereum-sepolia-rpc.publicnode.
 export const ENS_PARENT = process.env.ENS_REGISTERED ?? "mysteryshopper-x402.eth";
 const pub = createPublicClient({ chain: sepolia, transport: http(RPC) });
 
-export type EnsSeller = { name: string; capability: string; url: string; payTo: string; price: string; status: string };
+export type EnsSeller = { name: string; capability: string; url: string; payTo: string; price: string; status: string; method: string; body: string; operator: string };
 
 const text = (name: string, key: string) => pub.getEnsText({ name: normalize(name), key }).then(v => v ?? "");
 
@@ -21,14 +21,17 @@ export async function discoverSellers(parent = ENS_PARENT): Promise<EnsSeller[]>
   return Promise.all(
     list.map(async label => {
       const name = `${label}.${parent}`;
-      const [capability, url, payTo, price, status] = await Promise.all(["agentmarket.capability", "agent-endpoint[web]", "agentmarket.payto", "agentmarket.price", "agentmarket.status"].map(k => text(name, k)));
-      return { name, capability, url, payTo, price, status };
+      const [capability, url, payTo, price, verdict, method, body, operator] = await Promise.all(
+        ["agentmarket.capability", "agent-endpoint[web]", "agentmarket.payto", "agentmarket.price", "agentmarket.verdict", "agentmarket.method", "agentmarket.body", "agentmarket.operator"].map(k => text(name, k)),
+      );
+      return { name, capability, url, payTo, price, status: verdict, method, body, operator };
     }),
   );
 }
 
-/** Writes `agentmarket.status` (and score) on a seller's subname. Needs the name owner's Sepolia key. */
-export async function writeStatus(name: string, status: string, score: number, effectivePriceUsdc?: number) {
+/** Writes the audit verdict, score and real cost on a seller's subname. Needs the name owner's Sepolia key.
+ *  The verdict only informs buyers; it removes nobody. Buyers leave an overpriced seller on their own. */
+export async function writeVerdict(name: string, verdict: string, score: number, effectivePriceUsdc?: number) {
   const pk = process.env.SEPOLIA_PRIVATE_KEY!;
   const account = privateKeyToAccount((pk.startsWith("0x") ? pk : `0x${pk}`) as Hex);
   const chain = addEnsContracts(sepolia);
@@ -37,7 +40,8 @@ export async function writeStatus(name: string, status: string, score: number, e
     name,
     resolverAddress: process.env.ENS_RESOLVER as Address,
     texts: [
-      { key: "agentmarket.status", value: status },
+      { key: "agentmarket.verdict", value: verdict },
+      { key: "agentmarket.status", value: "" }, // replaced by agentmarket.verdict
       { key: "agentmarket.score", value: score.toFixed(3) },
       ...(effectivePriceUsdc ? [{ key: "agentmarket.effective-price", value: `${effectivePriceUsdc} USDC per good answer` }] : []),
       { key: "agentmarket.audited-by", value: `auditor.${ENS_PARENT}` },

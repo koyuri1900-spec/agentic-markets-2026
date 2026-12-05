@@ -25,7 +25,10 @@ function auditorClient() {
   return client;
 }
 
-export async function publish(record: AuditRecord): Promise<{ topicSeq: string }> {
+/** The auditor's own books, published on the same topic after each round (Hedera bonus: ledger on HCS). */
+export type LedgerRecord = { v: 1; kind: "ledger"; account: string; revenueExternalUsdc: number; auditPurchasesUsdc: number; networkFeesHbar: number; ownFundingUsdc: number; ts: string };
+
+export async function publish(record: AuditRecord | LedgerRecord): Promise<{ topicSeq: string }> {
   const tx = await new TopicMessageSubmitTransaction().setTopicId(need("HCS_TOPIC_ID")).setMessage(JSON.stringify(record)).execute(auditorClient());
   const rx = await tx.getReceipt(auditorClient());
   return { topicSeq: rx.topicSequenceNumber?.toString() ?? "?" };
@@ -60,7 +63,7 @@ async function fetchRecords(topicId: string, auditor: string) {
       if (m.payer_account_id !== auditor) continue;
       try {
         const r = JSON.parse(Buffer.from(m.message, "base64").toString("utf8")) as AuditRecord;
-        if (r.v === 1) out.push({ ...r, seq: m.sequence_number, consensusAt: m.consensus_timestamp });
+        if (r.v === 1 && typeof r.seller === "string") out.push({ ...r, seq: m.sequence_number, consensusAt: m.consensus_timestamp });
       } catch {
         /* ignore non-JSON messages */
       }
