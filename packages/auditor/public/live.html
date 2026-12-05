@@ -87,7 +87,8 @@ function renderRecent() {
   $('topic').innerHTML = `Every row is a message on <a target="_blank" href="https://hashscan.io/testnet/topic/${esc(state.topic)}">HCS topic ${esc(state.topic)} ↗</a>, paid by the auditor and carrying the x402 payment id. Spot: ${esc(state.spot.name)} (${state.spot.lat}, ${state.spot.lon}).`;
 }
 async function refresh() {
-  state = await (await fetch('live/state')).json();
+  try { state = await (await fetch('live/state')).json(); }
+  catch { $('run').disabled = true; $('hint').innerHTML = '<b class="fail">Server is not running. サーバーが止まっています。「実験ページを開く.cmd」をダブルクリックしてください。</b>'; return; }
   renderSellers(); renderRecent();
   const b = $('run');
   if (!b.dataset.running) {
@@ -99,7 +100,7 @@ function log(t) { const l = $('log'); l.textContent = (l.textContent === '—' ?
 function push(name, ic, cls, html) { (live[name] ??= []).push({ ic, cls, html }); renderSellers(); }
 
 $('run').onclick = () => {
-  const b = $('run'); b.disabled = true; b.dataset.running = '1'; $('hint').textContent = 'Running… 調査中';
+  const b = $('run'); log('starting a round… / 調査を開始します'); b.disabled = true; b.dataset.running = '1'; $('hint').textContent = 'Running… 調査中';
   for (const k in live) delete live[k];
   const es = new EventSource('live/run');
   es.onmessage = m => {
@@ -125,7 +126,7 @@ $('run').onclick = () => {
       case 'done': es.close(); delete b.dataset.running; log('round finished'); refresh(); break;
     }
   };
-  es.onerror = () => { es.close(); delete b.dataset.running; refresh(); };
+  es.onerror = () => { es.close(); delete b.dataset.running; log('connection to the server was lost / サーバーとの接続が切れました'); refresh(); };
 };
 refresh(); setInterval(() => { if (!$('run').dataset.running) refresh(); }, 15000);
 </script>
