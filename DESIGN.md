@@ -203,3 +203,5 @@ ETHGlobal Agentic Markets（オンライン開催、2026/12/3〜12/10、個人�
 - **12/4：外部公開。** Cloudflare の一時トンネル（`D:\Claude作業\プログラム\ハッカソン\tools\cloudflared\cloudflared.exe`、リポジトリ外）で、入口 `scripts/gateway.ts`（:4000）を公開。`/s/weather/…` と `/s/bad/…` は売り手、それ以外は調査員の窓口と公開ページ。公開 URL で x402 の支払いと、ENS 経由の調査（HCS #13・#14）を確認。
   - 注意：一時トンネルの URL は起動し直すたびに変わり、この PC が動いている間だけ見られる。変わったら `.env` の PUBLIC_URL を直して `pnpm ens:setup` をやり直す。提出前に固定の置き場所（Cloudflare のアカウントなど）を検討。
   - 起動手順：`pnpm dev` → `tools\cloudflared\cloudflared.exe tunnel --url http://localhost:4000`。
+- **12/5：公開先は「この PC を点けっぱなし＋Cloudflare の一時トンネル」に決定（ユーザー判断。無料で常時稼働の置き場所は見つからず）。** `pnpm serve`（`scripts/serve-public.ts`）がトンネルを開き、URL が変わったら .env と ENS の連絡先を自動で書き換えてから全サービスを起動する。ユーザー用の入口は `D:\Claude作業\プログラム\ハッカソン\実験ページを開く.cmd`（ダブルクリックで起動・公開・実況ページを開く）。
+- 実況ページ `/live.html`：ボタン1つで1回分の調査を実行し、ENS で発見→支払い→答えと基準値の比較→判定→HCS→ENS 書き換えを画面に順に表示（60 秒の間隔制限つき）。

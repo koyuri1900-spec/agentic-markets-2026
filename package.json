@@ -12,7 +12,8 @@
     "audit-round": "pnpm --filter @am/auditor audit-round",
     "dev": "tsx --env-file=.env scripts/dev.ts",
     "ens:setup": "tsx scripts/ens-setup.ts",
-    "start": "tsx scripts/start.ts"
+    "start": "tsx scripts/start.ts",
+    "serve": "tsx scripts/serve-public.ts"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
