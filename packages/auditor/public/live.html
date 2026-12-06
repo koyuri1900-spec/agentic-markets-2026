@@ -53,8 +53,9 @@
 </main>
 <script>
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const usdc = units => (Number(units)/1e6).toString();
+const label = n => n.endsWith('.eth') ? n.split('.')[0] : n; // directory sellers by label, ordered URLs in full
 const short = s => s.length > 34 ? s.slice(0, 18) + '…' + s.slice(-10) : s;
 const JA = { paid:'支払い', delivered:'答えが届いた', latency:'速さ', temperature:'気温', wind:'風速', 'as advertised':'宣伝どおり', 'charged as quoted':'見積もりどおりの請求', relevant:'質問に合った答え', available:'買えたか', 'matches ENS':'ENS の登録どおり' };
 let state = null; const live = {}; // per-seller step list during a run
@@ -83,11 +84,11 @@ function renderSellers() {
 }
 function renderRecent() {
   $('recent').innerHTML = state.recent.map(r => `<tr>
-    <td class="num">${r.seq}</td><td>${esc(r.seller.split('.')[0])}</td>
+    <td class="num">${r.seq}</td><td>${esc(label(r.seller))}</td>
     <td class="${r.ok ? 'pass' : 'fail'}"><b>${r.ok ? 'PASS' : 'FAIL'}</b>${r.ok ? '' : ' ' + esc(r.fails.join(', '))}</td>
     <td class="num">${r.got ? `${r.got.t ?? '—'} °C · ${r.got.w ?? '—'} km/h` : '—'}</td>
     <td class="num">${r.ref ? `${r.ref.t} °C · ${r.ref.w} km/h` : '—'}${r.ref && r.ref.src ? `<br><span class="meta">${esc(r.ref.src)}</span>` : ''}</td>
-    <td class="num">${r.ms} ms</td><td>${r.payment ? `<a href="${esc(r.payment)}" target="_blank">${usdc(r.amount)} USDC ↗</a>` : 'unavailable · not paid'}${r.order ? '<br><span class="meta">ordered by another agent</span>' : ''}</td></tr>`).join('');
+    <td class="num">${r.ms} ms</td><td>${r.payment ? `<a href="${esc(r.payment)}" target="_blank">${usdc(r.amount)} USDC ↗</a>` : 'unavailable · not paid'}${r.order ? '<br><span class="meta">paid order via /audit</span>' : ''}</td></tr>`).join('');
   $('topic').innerHTML = `Every row is a message on <a target="_blank" href="https://hashscan.io/testnet/topic/${esc(state.topic)}">HCS topic ${esc(state.topic)} ↗</a>, paid by the auditor and carrying the x402 payment id. Weather sellers are asked about ${esc(state.spot.name)}, so a seller cannot tell the auditor from a normal customer by its question.`;
 }
 async function refresh() {
@@ -95,22 +96,24 @@ async function refresh() {
   catch { $('run').disabled = true; $('hint').innerHTML = '<b class="fail">Server is not reachable right now. Please try again in a minute.</b>'; return; }
   renderSellers(); renderRecent();
   const b = $('run');
+  if (state.running && state.run && !following && !b.dataset.running) { // a round started by someone else: show it too
+    for (const k in live) delete live[k];
+    log('a round is running (started by another visitor): showing it / 進行中の調査を表示します');
+    follow(state.run);
+  }
   if (!b.dataset.running) {
-    b.disabled = state.running || state.cooldownSec > 0;
-    $('hint').textContent = state.running ? 'A round is running…' : state.cooldownSec > 0 ? `Next round possible in ${state.cooldownSec}s (each round spends testnet funds)` : 'Each round buys once from every seller (testnet USDC).';
+    b.disabled = state.running || state.cooldownSec > 0 || !!state.capped;
+    $('hint').textContent = state.capped ? 'Daily limit of free public rounds reached (protects the testnet funds). Paid orders via /audit still work. 本日の無料調査は上限に達しました' : state.running ? 'A round is running…' : state.cooldownSec > 0 ? `Next round possible in ${state.cooldownSec}s (each round spends testnet funds)` : 'Each round buys once from every seller (testnet USDC).';
   }
 }
 function log(t) { const l = $('log'); l.textContent = (l.textContent === '—' ? '' : l.textContent) + new Date().toLocaleTimeString() + '  ' + t + '\n'; l.scrollTop = l.scrollHeight; }
 function push(name, ic, cls, html) { (live[name] ??= []).push({ ic, cls, html }); renderSellers(); }
 
-$('run').onclick = () => {
-  const b = $('run'); log('starting a round… / 調査を開始します'); b.disabled = true; b.dataset.running = '1'; $('hint').textContent = 'Running… 調査中';
-  for (const k in live) delete live[k];
-  const es = new EventSource('live/run');
-  es.onmessage = m => {
-    const e = JSON.parse(m.data);
+function handle(e) {
+  const b = $('run');
+  {
     switch (e.step) {
-      case 'busy': es.close(); delete b.dataset.running; log(e.capped ? 'daily limit of public rounds reached (protects the testnet funds); come back tomorrow' : e.waitSec ? `please wait ${e.waitSec}s` : 'another round is running'); refresh(); break;
+      case 'busy': delete b.dataset.running; log(e.capped ? 'daily limit of public rounds reached (protects the testnet funds); come back tomorrow' : e.waitSec ? `please wait ${e.waitSec}s` : 'another round is running'); refresh(); break;
       case 'start': log(`round started: ${e.sellers.join(', ')}`); break;
       case 'discover': push(e.seller, '1', 'wait', `Found in ENS <span class="ja">ENS で発見</span><br><span class="meta">${esc(e.price || '')} → ${esc(e.payTo || '')}</span>`); log(`${e.seller}: found in ENS`); break;
       case 'unpaid': push(e.seller, '!', 'fail', e.unavailable ? `Seller unavailable (HTTP ${e.status}): nothing paid, recorded as a failed audit <span class="ja">売り手が応答せず。払わずに不合格として記録</span>` : `No payment settled (HTTP ${e.status}) — not recorded`); break;
@@ -124,15 +127,46 @@ $('run').onclick = () => {
       case 'graded': push(e.seller, e.ok ? '✓' : '✗', e.ok ? 'pass' : 'fail', `<b>${e.ok ? 'PASS' : 'FAIL'}</b> <span class="ja">${e.ok ? '合格' : '不合格'}</span><br>${e.checks.map(c => `<span class="${c.pass ? 'pass' : 'fail'}">${c.pass ? '✓' : '✗'} ${esc(c.name)}</span><span class="ja">${JA[c.name] || ''}</span> <span class="meta">${esc(c.detail)}</span>`).join('<br>')}`); log(`${e.seller}: ${e.ok ? 'PASS' : 'FAIL'}`); break;
       case 'recorded': push(e.seller, '4', 'pass', `Recorded on Hedera HCS #${esc(e.seq)} <span class="ja">公開台帳に記録</span> · <a target="_blank" href="${esc(e.link)}">topic ↗</a>`); break;
       case 'error': push(e.seller, '!', 'fail', `Error: ${esc(e.message)}`); log(`error: ${e.message}`); break;
-      case 'scoring': log('recomputing scores from HCS…'); break;
+      case 'scoring': log('recomputing scores from HCS and writing them to ENS (Sepolia) — this takes a minute or two… / 点数を計算し ENS に書き込み中（1〜2分）'); $('hint').textContent = 'Audits done. Writing scores to ENS (1–2 min)… ENS に書き込み中'; break;
       case 'scores':
-        for (const c of e.ensChanges) { push(c.seller, '5', c.error ? 'fail' : 'pass', c.error ? `ENS update failed: ${esc(c.error)}` : `ENS verdict updated <span class="ja">ENS を書き換え</span>: <b>${esc(c.from)} → ${esc(c.to)}</b> · <a target="_blank" href="${esc(c.link)}">Etherscan ↗</a>`); log(`ENS ${c.seller}: ${c.from} -> ${c.to}`); }
+        for (const c of e.ensChanges) { push(c.seller, '5', c.error ? 'fail' : 'pass', c.error ? `ENS update failed: ${esc(c.error)}` : `${c.from === c.to ? 'ENS score updated' : 'ENS verdict updated'} <span class="ja">ENS を書き換え</span>: <b>${c.from === c.to ? `score ${esc(c.score)}, verdict stays ${esc(c.to)}` : `${esc(c.from)} → ${esc(c.to)}`}</b> · <a target="_blank" href="${esc(c.link)}">Etherscan ↗</a>`); log(`ENS ${c.seller}: ${c.from} -> ${c.to} (score ${c.score})${c.error ? ' failed' : ''}`); }
         for (const r of e.reps) if (!e.ensChanges.find(c => c.seller === r.seller) && live[r.seller]) push(r.seller, '5', 'wait', `Score now ${r.score} (${r.status}); ENS unchanged <span class="ja">ENS はそのまま</span>`);
         break;
-      case 'done': es.close(); delete b.dataset.running; log('round finished'); refresh(); break;
+      case 'done': delete b.dataset.running; log('round finished / 調査が終わりました'); refresh(); break;
     }
-  };
-  es.onerror = () => { es.close(); delete b.dataset.running; log('connection to the server was lost / サーバーとの接続が切れました'); refresh(); };
+  }
+}
+// The steps are fetched once a second (short requests pass through any proxy; a stream does not).
+let following = null;
+async function follow(run) {
+  if (following === run) return;
+  following = run;
+  const b = $('run'); b.disabled = true; b.dataset.running = '1'; $('hint').textContent = 'Running… 調査中';
+  let from = 0, errors = 0;
+  for (;;) {
+    try {
+      const r = await fetch(`live/events?run=${encodeURIComponent(run)}&from=${from}`);
+      if (r.status === 404) { delete b.dataset.running; log('the server was restarted; the round is no longer available'); refresh(); break; }
+      const d = await r.json(); errors = 0;
+      for (const e of d.events) handle(e);
+      from = d.next;
+      if (d.done) break;
+    } catch {
+      if (++errors >= 8) { delete b.dataset.running; log('connection to the server was lost / サーバーとの接続が切れました'); refresh(); break; }
+    }
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  following = null;
+}
+$('run').onclick = async () => {
+  const b = $('run'); log('starting a round… / 調査を開始します'); b.disabled = true; b.dataset.running = '1'; $('hint').textContent = 'Running… 調査中';
+  for (const k in live) delete live[k];
+  try {
+    const r = await (await fetch('live/start', { method: 'POST' })).json();
+    if (r.run) follow(r.run);
+    else if (r.busy && r.busy.run) { log('another visitor started a round: showing it / 他の人が始めた調査を表示します'); follow(r.busy.run); }
+    else handle(r.busy || { step: 'busy' });
+  } catch { delete b.dataset.running; log('connection to the server was lost / サーバーとの接続が切れました'); refresh(); }
 };
 refresh(); setInterval(() => { if (!$('run').dataset.running) refresh(); }, 15000);
 </script>

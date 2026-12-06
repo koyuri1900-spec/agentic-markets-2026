@@ -43,7 +43,9 @@
     const client = createPublicClient({ chain: sepolia, transport: http("https://ethereum-sepolia-rpc.publicnode.com") });
     const url = await client.getEnsText({ name: normalize("auditor.mysteryshopper-x402.eth"), key: "agent-endpoint[web]" });
     if (!url) throw new Error("no endpoint record");
-    const base = url.endsWith("/") ? url : url + "/";
+    const parsed = new URL(url); // the record is public data: accept only a plain https address
+    if (parsed.protocol !== "https:") throw new Error("endpoint record is not an https address");
+    const base = parsed.origin + "/";
     $("status").innerHTML = `ENS says the auditor is at <code>${base.replace(/</g, "&lt;")}</code>. Checking that it is online…`;
     let online = false;
     try { online = (await fetch(base + "health", { signal: AbortSignal.timeout(8000) })).ok; } catch {}

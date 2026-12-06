@@ -42,7 +42,8 @@ export function computeReputation(records: AuditRecord[], capabilityOf: (seller:
     const cap = capabilityOf(r.seller);
     const peers = all.filter(x => x.audits >= MIN_AUDITS && cap !== undefined && capabilityOf(x.seller) === cap);
     const best = Math.min(r.effectivePriceUsdc, ...peers.map(x => x.effectivePriceUsdc));
-    const over = r.effectivePriceUsdc > OVERPRICED_FACTOR * Math.min(r.priceUsdc, best === r.effectivePriceUsdc ? Infinity : best);
+    // a seller nobody ever managed to buy from has no known price: judge it on the score alone
+    const over = r.priceUsdc > 0 ? r.effectivePriceUsdc > OVERPRICED_FACTOR * Math.min(r.priceUsdc, best === r.effectivePriceUsdc ? Infinity : best) : r.score < 1 / OVERPRICED_FACTOR;
     return { ...r, status: over ? ("overpriced" as const) : ("fair" as const) };
   });
 }
