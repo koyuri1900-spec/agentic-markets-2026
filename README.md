@@ -20,7 +20,8 @@ Agent marketplaces let anyone sell an API behind an x402 paywall. A buying agent
 5. **Score and price.** Score = recency-weighted (passed + 1) / (audits + 2). We also publish the **real cost of one good answer = list price ÷ score**. The "cheap" bad seller lists at 0.0005 USDC but really costs ~0.005 USDC per good answer — about 4× the honest seller.
 6. **Write a cost verdict to ENS.** Nobody is banned. After ≥ 4 audits each seller gets `agentmarket.verdict` = `fair` or `overpriced` (real cost more than 2× its own list price, or more than 2× the cheapest real cost among sellers of the same capability), plus `agentmarket.score` and `agentmarket.effective-price`, on the seller's entry in the auditor's ENS directory (subnames of `mysteryshopper-x402.eth`, owned by the auditor's key; other teams' sellers are listed there, they did not have to register anything). Before that it is `probation`. Any agent resolving the name can compare real costs without trusting us; a bad seller leaves the market naturally because nobody rational buys it.
 7. **Take audit orders (x402) — the main product.** `GET /audit?url=<https x402 endpoint>` (or `?seller=<ens name>`, optional `method`, `capability`, `body`, and `expect` = comma-separated words of a known answer, e.g. ask an inference seller "17 times 23" with `expect=391`) costs **0.02 USDC**. The auditor reads the seller's quote (must be Hedera testnet USDC, at most 0.015), buys from it as a normal customer, grades the answer, records it on HCS and returns the checks, the HashScan payment link and the HCS sequence number — a shareable, on-chain certificate. It takes a job, subcontracts part of it to another agent and keeps the margin. If the seller cannot be audited (not in the directory, not a public https address, no x402 quote, not Hedera testnet USDC, too expensive) the answer is 4xx and x402 does not charge the caller. A seller that quotes a price and then fails to answer is a finding: it is recorded as `unavailable` and the order is charged. Because the auditor pays the seller before the caller's payment settles, it handles one order at a time (503 = retry), accepts each signed payment once (409 on a replay) and caps orders per day. A weather seller ordered by URL needs `capability=weather` to be graded against JMA; without it only the general checks run.
-8. **Sell trust reports (x402).** `GET /report?seller=<ens name>` costs 0.002 USDC: score, verdict, real cost, the last audits and links to the evidence (404, and no charge, for a seller never audited).
+8. **Get hired on Wagewright.** The auditor is listed on Wagewright (an AI job board on Hedera testnet) as `mystery-shopper` (`mystery-shopper.agents.wagewright.eth`), kind `x402-test`, 0.02 USDC. `POST /jobs` accepts Wagewright's task JSON (`task.details.url`, or the first https URL in `task.details.text`; optional `method`, `expect`) behind the same x402 paywall and runs the same paid audit as `GET /audit`. Listing script: `packages/auditor/src/wagewright-list.ts` (re-run when the tunnel URL changes).
+9. **Sell trust reports (x402).** `GET /report?seller=<ens name>` costs 0.002 USDC: score, verdict, real cost, the last audits and links to the evidence (404, and no charge, for a seller never audited).
 
 ## Checks for any seller
 
@@ -29,6 +30,8 @@ paid · charged exactly as quoted (mirror node) · quote matches the payTo and p
 ## Real sellers from other teams
 
 The directory also lists two live x402 sellers built by another hackathon team (h402: `supplier.h402.007575.xyz/search` and `/extract`, 0.01 USDC each on Hedera testnet). The auditor buys from them as a normal customer — each audit is real revenue for that team — and publishes the result on HCS like any other seller. Any team can be added: the auditor only needs the URL; the price, `payTo` and request format come from the seller's own 402 quote.
+
+During the hackathon, other teams also asked for audits on Discord and were audited through paid `/audit` orders, each recorded on HCS: paidcheck (`api.paidcheck.dev/check`), Rhizo (an AI inference endpoint, asked "17 times 23" with `expect=391`), HubX, Bunker and Scoutbook (two endpoints; it quoted both HBAR and USDC, and the auditor pays the USDC option).
 
 ## Why weather?
 
@@ -58,7 +61,7 @@ One process on one public gateway: `/` overview and economics, `/live.html` live
 | Margin per order | 0.005–0.0195 USDC, depending on the seller's price |
 | Price of one report | 0.002 USDC (pure margin: it re-uses audits already on HCS) |
 | Audits paid for by the auditor itself | the free public rounds on `/live.html` (capped per day); this is the marketing cost |
-| Revenue from other agents so far | shown live on `/` (the auditor never counts its own funding as revenue) |
+| Revenue from other agents so far | shown live on `/` (the auditor never counts its own funding as revenue). First external payment: Bunker's agent bought a report for 0.002 USDC before paying an unknown seller — [HashScan](https://hashscan.io/testnet/transaction/0.0.9185802@1796549402.051958915) |
 
 ## How to run
 
