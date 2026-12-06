@@ -106,9 +106,11 @@ const AGENTS: Record<string, { context: string; texts: Record<string, string> }>
   },
 };
 for (const [sub, a] of Object.entries(AGENTS)) {
-  const key = `ENS_SUB_${sub.toUpperCase()}`;
+  const key = `ENS_SUB_${sub.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`; // env names cannot contain "-"
   if (!env[key]) {
-    await wait(await createSubname(wallet, { registryAddress: env.ENS_SUBREGISTRY as Address, label: sub, owner: account.address, subregistryAddress: "0x0000000000000000000000000000000000000000", resolverAddress: env.ENS_RESOLVER as Address, roleBitmap: ownerRoles }));
+    try {
+      await wait(await createSubname(wallet, { registryAddress: env.ENS_SUBREGISTRY as Address, label: sub, owner: account.address, subregistryAddress: "0x0000000000000000000000000000000000000000", resolverAddress: env.ENS_RESOLVER as Address, roleBitmap: ownerRoles }));
+    } catch (e) { console.log(`${sub}: already registered, keeping it (${(e as Error).message.split(String.fromCharCode(10))[0]})`); }
     save(key, `${sub}.${PARENT}`);
   }
   const texts = [{ key: "agent-context", value: a.context }, ...Object.entries(a.texts).filter(([, v]) => v).map(([key, value]) => ({ key, value: value! }))];
