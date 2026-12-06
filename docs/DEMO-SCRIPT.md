@@ -73,8 +73,8 @@
 **画面：** 概要ページ `localhost:4000/`（収支と、買い方のコード例）。
 
 > Other agents can order an audit of any x402 seller for 0.02 USDC. The auditor buys from that seller, grades it, and returns an on-chain certificate. It takes a job, pays another agent for part of it, and keeps the margin.
-> Weather is just the test bench. Today, three other teams' sellers were audited this way — a search API, an identity checker, and an AI inference service that was asked a question with a known answer. Every audit is real revenue for them.
+> Weather is just the test bench. Today, four other teams asked for an audit, or were audited this way — including an AI inference service that was asked a question with a known answer. Every audit is real revenue for them.
 > Trust between agents should come from paid, public evidence — not from ratings.
 > Thank you.
 
-（訳：他の AI は、どの x402 の売り手についても 0.02 USDC で検査を注文できる。調査員はその売り手から買って採点し、台帳上の証明書を返す。仕事を受け、一部を他の AI に払い、差額を得る。天気は試験台にすぎない。今日、他の3チームの売り手（検索、身元の点検、AI の推論。推論には答えの分かっている質問をした）を同じ方法で調べた。その支払いは彼らの本物の収入になる。AI 同士の信頼は、評価の星ではなく、お金を払った公開の証拠から生まれるべきだ。ありがとうございました。）
+（訳：他の AI は、どの x402 の売り手についても 0.02 USDC で検査を注文できる。調査員はその売り手から買って採点し、台帳上の証明書を返す。仕事を受け、一部を他の AI に払い、差額を得る。天気は試験台にすぎない。今日、他の4チームの売り手を同じ方法で調べた（自分から検査を頼んできたチームもある）。AI の推論には、答えの分かっている質問をした。その支払いは彼らの本物の収入になる。AI 同士の信頼は、評価の星ではなく、お金を払った公開の証拠から生まれるべきだ。ありがとうございました。）
