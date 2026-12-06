@@ -125,7 +125,16 @@ app.get("/live/run", (req, res) => {
 const ORDER_DAILY_CAP = Number(process.env.ORDER_DAILY_CAP ?? 100);
 const usedPayments = new Set<string>();
 let orderRunning = false, orderDay = "", ordersToday = 0;
-app.get("/audit", (req, res, next) => {
+// Wagewright (an AI job board on Hedera) hires listed agents by POSTing {"task":{id,kind,budget,details},"from":"Wagewright"}.
+// For kind "x402-test" we read the x402 endpoint to test from task.details (url field, or the first https URL in its text)
+// and run the same paid audit as GET /audit.
+app.post("/jobs", express.json({ limit: "64kb" }), (req, res, next) => {
+  const d = (req.body?.task?.details ?? {}) as Record<string, unknown>;
+  const found = typeof d.url === "string" ? d.url : JSON.stringify(d).match(/https:\/\/[^\s"'<>]+/)?.[0];
+  res.locals.q = { ...(found ? { url: found } : {}), ...(typeof d.method === "string" ? { method: d.method } : {}), ...(typeof d.expect === "string" ? { expect: d.expect } : {}) };
+  next();
+});
+const orderGate: express.RequestHandler = (req, res, next) => {
   const sig = req.get("payment-signature") ?? req.get("x-payment");
   if (!sig) return next(); // no payment yet: the paywall answers with the price quote
   const key = createHash("sha256").update(sig.trim()).digest("hex");
@@ -137,11 +146,14 @@ app.get("/audit", (req, res, next) => {
   usedPayments.add(key); orderRunning = true;
   res.on("close", () => { orderRunning = false; });
   next();
-});
+};
+app.get("/audit", orderGate);
+app.post("/jobs", orderGate);
 
 app.use(
   paymentMiddleware(
-    { "GET /audit": { accepts: [{ scheme: "exact", price: AUDIT_PRICE, network: NETWORK, payTo }], description: "Commissioned audit: the auditor buys from the x402 seller you name (Hedera testnet, up to 0.015 USDC), grades the answer, records it on HCS and returns the result. Query: url (https) or seller (ENS name), optional method, capability, body (JSON). Not charged if the seller cannot be audited.", mimeType: "application/json" },
+    { "POST /jobs": { accepts: [{ scheme: "exact", price: AUDIT_PRICE, network: NETWORK, payTo }], description: "Wagewright direct hire (kind x402-test): POST {task:{details:{url}}}; same paid audit as GET /audit. Not charged if no https x402 endpoint is given or it cannot be audited.", mimeType: "application/json" },
+      "GET /audit": { accepts: [{ scheme: "exact", price: AUDIT_PRICE, network: NETWORK, payTo }], description: "Commissioned audit: the auditor buys from the x402 seller you name (Hedera testnet, up to 0.015 USDC), grades the answer, records it on HCS and returns the result. Query: url (https) or seller (ENS name), optional method, capability, body (JSON). Not charged if the seller cannot be audited.", mimeType: "application/json" },
       "GET /report": { accepts: [{ scheme: "exact", price: PRICE, network: NETWORK, payTo }], description: "Trust report on an x402 seller: score, status, money lost to bad answers, and paid-audit evidence on Hedera", mimeType: "application/json" } },
     resourceServer,
   ),
@@ -175,19 +187,20 @@ async function resolvesPublic(hostname: string) {
     return addrs.length > 0 && addrs.every(a => !PRIVATE_HOST.test(a.address));
   } catch { return false; }
 }
-app.get("/audit", async (req, res) => {
+const runOrder: express.RequestHandler = async (req, res) => {
+  const query = (res.locals.q ?? req.query) as Record<string, unknown>;
   const sellers = await loadSellers();
-  const byName = req.query.seller ? sellers.find(s => canonical(s.name) === canonical(fullName(String(req.query.seller)))) : undefined;
-  if (req.query.seller && !byName) return res.status(404).json({ error: "seller not found in the ENS directory", directory: "/sellers" });
+  const byName = query.seller ? sellers.find(s => canonical(s.name) === canonical(fullName(String(query.seller)))) : undefined;
+  if (query.seller && !byName) return res.status(404).json({ error: "seller not found in the ENS directory", directory: "/sellers" });
   let target = byName;
   if (!target) {
     let u: URL;
-    try { u = new URL(String(req.query.url ?? "")); } catch { return res.status(400).json({ error: "give ?url=https://... (an x402 endpoint) or ?seller=<ens name>" }); }
+    try { u = new URL(String(query.url ?? "")); } catch { return res.status(400).json({ error: "give ?url=https://... (an x402 endpoint) or ?seller=<ens name>" }); }
     if (u.protocol !== "https:" || u.username || u.password || PRIVATE_HOST.test(u.hostname) || !(await resolvesPublic(u.hostname))) return res.status(400).json({ error: "only public https endpoints can be audited" });
     let body: unknown;
-    if (req.query.body) { try { body = JSON.parse(String(req.query.body)); } catch { return res.status(400).json({ error: "body must be JSON" }); } }
-    const method = String(req.query.method ?? "GET").toUpperCase() === "POST" ? "POST" : "GET";
-    target = { id: "order", name: `${u.host}${u.pathname}`, capability: String(req.query.capability ?? "other"), url: u.toString(), method, body };
+    if (query.body) { try { body = JSON.parse(String(query.body)); } catch { return res.status(400).json({ error: "body must be JSON" }); } }
+    const method = String(query.method ?? "GET").toUpperCase() === "POST" ? "POST" : "GET";
+    target = { id: "order", name: `${u.host}${u.pathname}`, capability: String(query.capability ?? "other"), url: u.toString(), method, body };
   }
   // Check the seller's own price quote before buying: Hedera testnet USDC, and no more than we can pay.
   let q;
@@ -201,7 +214,7 @@ app.get("/audit", async (req, res) => {
   ordersToday++;
   const steps: Step[] = [];
   // optional known answer: comma-separated words, one of which the answer must contain (e.g. ask 17*23, expect=391)
-  const expect = req.query.expect ? String(req.query.expect).split(",").map(w => w.trim()).filter(Boolean).slice(0, 10) : undefined;
+  const expect = query.expect ? String(query.expect).split(",").map(w => w.trim()).filter(Boolean).slice(0, 10) : undefined;
   const rec = (await auditSeller(target, e => steps.push(e), { order: true, expect })) as AuditRecord | undefined;
   if (!rec) return res.status(502).json({ error: "the audit could not be completed", steps, charged: false });
   const graded = steps.find(e => e.step === "graded") as Extract<Step, { step: "graded" }> | undefined;
@@ -213,6 +226,8 @@ app.get("/audit", async (req, res) => {
     paidToSeller: rec.amount, payment: rec.payTx ? hashscanTx(rec.payTx) : null, hcsSeq: recorded?.seq ?? null, evidence: `https://hashscan.io/testnet/topic/${topic}`,
     reputation: rep ?? null,
   });
-});
+};
+app.get("/audit", runOrder);
+app.post("/jobs", runOrder);
 
 app.listen(PORT, () => console.log(`auditor shop on http://localhost:${PORT}  payTo=${payTo} report=${PRICE}`));
