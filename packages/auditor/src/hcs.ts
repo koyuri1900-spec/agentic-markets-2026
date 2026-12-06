@@ -6,7 +6,7 @@ export type AuditRecord = {
   v: 1;
   seller: string; // ENS name
   payTo: string; // seller's Hedera account
-  payTx: string; // x402 settlement transaction id (proof the audit was a real paid purchase)
+  payTx: string; // x402 settlement transaction id (proof the audit was a real paid purchase); "" when the seller was unavailable
   amount: string; // USDC base units paid
   ok: boolean; // all checks passed
   fails: string[]; // names of failed checks
@@ -14,6 +14,8 @@ export type AuditRecord = {
   ts: string;
   got?: { t: number | null; w: number | null }; // seller's answer (temperature C, wind km/h), so anyone can re-check
   ref?: { t: number; w: number; src?: string }; // the auditor's reference (official JMA observation)
+  kind?: "unavailable"; // the seller could not be bought from at all (no price quote / server error): nothing was paid
+  order?: boolean; // audit commissioned and paid for by another agent through GET /audit
 };
 
 let client: Client | undefined;

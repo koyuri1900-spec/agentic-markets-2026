@@ -5,7 +5,7 @@ export type CheckResult = { name: string; pass: boolean; detail: string };
 // latency includes ~2.5s of x402 settlement on Hedera
 // The reference is an official ground observation, while sellers may use weather models, so honest
 // sellers can differ a little: the tolerances allow for that, but not for made-up numbers.
-export const LIMITS = { latencyMs: 5000, genericLatencyMs: 10000, tempToleranceC: 3.0, windToleranceKmh: 12 };
+export const LIMITS = { latencyMs: 5000, genericLatencyMs: 10000, maxLatencyMs: 30000, tempToleranceC: 3.0, windToleranceKmh: 12 };
 
 type Weather = { temperatureC?: unknown; windKmh?: unknown; observedAt?: unknown };
 
@@ -108,13 +108,21 @@ export async function chargedAsQuoted(payTx: string, payTo: string, amount: stri
 }
 
 /** Checks that apply to any x402 seller: paid, answer delivered, in the advertised shape, fast enough. */
-export function gradeGeneric(status: number, body: unknown, latencyMs: number, paid: boolean, expectKeys?: string[]): CheckResult[] {
+export function gradeGeneric(status: number, body: unknown, latencyMs: number, paid: boolean, expectKeys?: string[], declaredTimeoutS?: number, expectWords?: string[]): CheckResult[] {
+  // the seller's own promise (x402 maxTimeoutSeconds), but never more than 30 s: an agent will not wait longer
+  const limit = declaredTimeoutS ? Math.min(declaredTimeoutS * 1000, LIMITS.maxLatencyMs) : LIMITS.genericLatencyMs;
   const delivered = status >= 200 && status < 300 && body !== undefined && body !== null && (typeof body !== "object" || Object.keys(body as object).length > 0);
   const out: CheckResult[] = [
     { name: "paid", pass: paid, detail: paid ? "payment settled on Hedera" : "no settlement" },
     { name: "delivered", pass: delivered, detail: delivered ? `JSON answer (HTTP ${status})` : `no usable answer (HTTP ${status})` },
-    { name: "latency", pass: latencyMs <= LIMITS.genericLatencyMs, detail: `${latencyMs} ms (limit ${LIMITS.genericLatencyMs})` },
+    { name: "latency", pass: latencyMs <= limit, detail: `${latencyMs} ms (limit ${limit}${declaredTimeoutS ? ", from the seller's own quote, max 30 s" : ""})` },
   ];
+  if (expectWords?.length) {
+    // a known question: the answer must be about what was asked (contains one of the expected words)
+    const text = delivered ? JSON.stringify(body).toLowerCase() : "";
+    const hit = expectWords.find(w => text.includes(w.toLowerCase()));
+    out.push({ name: "relevant", pass: !!hit, detail: hit ? `answer mentions "${hit}" as expected for the test question` : `answer does not mention any of: ${expectWords.join(", ")}` });
+  }
   if (expectKeys?.length) {
     const missing = delivered && typeof body === "object" ? expectKeys.filter(k => !(k in (body as object))) : expectKeys;
     out.push({ name: "as advertised", pass: missing.length === 0, detail: missing.length ? `missing ${missing.join(", ")} (promised in the seller's own x402 listing)` : `has ${expectKeys.join(", ")} as promised` });

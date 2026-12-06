@@ -56,7 +56,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const usdc = units => (Number(units)/1e6).toString();
 const short = s => s.length > 34 ? s.slice(0, 18) + '…' + s.slice(-10) : s;
-const JA = { paid:'支払い', delivered:'答えが届いた', latency:'速さ', temperature:'気温', wind:'風速' };
+const JA = { paid:'支払い', delivered:'答えが届いた', latency:'速さ', temperature:'気温', wind:'風速', 'as advertised':'宣伝どおり', 'charged as quoted':'見積もりどおりの請求', relevant:'質問に合った答え', available:'買えたか' };
 let state = null; const live = {}; // per-seller step list during a run
 
 function stepsHtml(name) {
@@ -87,7 +87,7 @@ function renderRecent() {
     <td class="${r.ok ? 'pass' : 'fail'}"><b>${r.ok ? 'PASS' : 'FAIL'}</b>${r.ok ? '' : ' ' + esc(r.fails.join(', '))}</td>
     <td class="num">${r.got ? `${r.got.t ?? '—'} °C · ${r.got.w ?? '—'} km/h` : '—'}</td>
     <td class="num">${r.ref ? `${r.ref.t} °C · ${r.ref.w} km/h` : '—'}${r.ref && r.ref.src ? `<br><span class="meta">${esc(r.ref.src)}</span>` : ''}</td>
-    <td class="num">${r.ms} ms</td><td><a href="${esc(r.payment)}" target="_blank">${usdc(r.amount)} USDC ↗</a></td></tr>`).join('');
+    <td class="num">${r.ms} ms</td><td>${r.payment ? `<a href="${esc(r.payment)}" target="_blank">${usdc(r.amount)} USDC ↗</a>` : 'unavailable · not paid'}${r.order ? '<br><span class="meta">ordered by another agent</span>' : ''}</td></tr>`).join('');
   $('topic').innerHTML = `Every row is a message on <a target="_blank" href="https://hashscan.io/testnet/topic/${esc(state.topic)}">HCS topic ${esc(state.topic)} ↗</a>, paid by the auditor and carrying the x402 payment id. Weather sellers are asked about ${esc(state.spot.name)}, so a seller cannot tell the auditor from a normal customer by its question.`;
 }
 async function refresh() {
@@ -113,7 +113,7 @@ $('run').onclick = () => {
       case 'busy': log(e.waitSec ? `please wait ${e.waitSec}s` : 'another round is running'); break;
       case 'start': log(`round started: ${e.sellers.join(', ')}`); break;
       case 'discover': push(e.seller, '1', 'wait', `Found in ENS <span class="ja">ENS で発見</span><br><span class="meta">${esc(e.price || '')} → ${esc(e.payTo || '')}</span>`); log(`${e.seller}: found in ENS`); break;
-      case 'unpaid': push(e.seller, '!', 'fail', `No payment settled (HTTP ${e.status}) — not recorded`); break;
+      case 'unpaid': push(e.seller, '!', 'fail', e.unavailable ? `Seller unavailable (HTTP ${e.status}): nothing paid, recorded as a failed audit <span class="ja">売り手が応答せず。払わずに不合格として記録</span>` : `No payment settled (HTTP ${e.status}) — not recorded`); break;
       case 'paid': push(e.seller, '2', 'pass', `Paid ${usdc(e.amount)} USDC via x402 <span class="ja">支払い完了</span> · <a target="_blank" href="${esc(e.link)}">HashScan ↗</a> · ${e.ms} ms`); log(`${e.seller}: paid ${usdc(e.amount)} USDC`); break;
       case 'answer': {
         const g = e.got || {};

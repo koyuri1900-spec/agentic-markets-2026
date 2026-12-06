@@ -11,10 +11,15 @@ import { LIMITS } from "./checks.js";
 import { buildLedger } from "./ledger.js";
 import { loadSellers } from "./sellers.js";
 import { auditSeller, SPOT, type Step } from "./audit.js";
+import { readQuote } from "./pay.js";
+import { USDC_TOKEN_ID } from "@am/shared";
+import type { AuditRecord } from "./hcs.js";
 import { finishRound } from "./round.js";
 
 const PORT = Number(process.env.AUDITOR_PORT ?? 4200);
 const PRICE = process.env.REPORT_PRICE ?? "$0.002";
+const AUDIT_PRICE = process.env.AUDIT_PRICE ?? "$0.02";
+const MAX_SELLER_PRICE = 15000; // USDC base units: we buy from the seller with part of the order fee and keep the rest
 const payTo = need("HEDERA_AUDITOR_ACCOUNT_ID");
 const topic = need("HCS_TOPIC_ID");
 
@@ -43,7 +48,7 @@ app.get("/live/state", async (_req, res) => {
   res.json({
     spot: SPOT, topic, cooldownSec: Math.max(0, Math.ceil((lastRun + COOLDOWN_MS - Date.now()) / 1000)), running,
     sellers: sellers.map(s => ({ ...s, rep: reps.find(r => r.seller === s.name) ?? null })),
-    recent: records.slice(-12).reverse().map(r => ({ seq: r.seq, seller: canonical(r.seller), ok: r.ok, fails: r.fails, ms: r.ms, amount: r.amount, got: r.got ?? null, ref: r.ref ?? null, at: r.consensusAt, payment: hashscanTx(r.payTx) })),
+    recent: records.slice(-12).reverse().map(r => ({ seq: r.seq, seller: canonical(r.seller), ok: r.ok, fails: r.fails, ms: r.ms, amount: r.amount, order: !!r.order, got: r.got ?? null, ref: r.ref ?? null, at: r.consensusAt, payment: r.payTx ? hashscanTx(r.payTx) : null })),
   });
 });
 
@@ -77,7 +82,8 @@ app.get("/live/run", async (req, res) => {
 
 app.use(
   paymentMiddleware(
-    { "GET /report": { accepts: [{ scheme: "exact", price: PRICE, network: NETWORK, payTo }], description: "Trust report on an x402 seller: score, status, money lost to bad answers, and paid-audit evidence on Hedera", mimeType: "application/json" } },
+    { "GET /audit": { accepts: [{ scheme: "exact", price: AUDIT_PRICE, network: NETWORK, payTo }], description: "Commissioned audit: the auditor buys from the x402 seller you name (Hedera testnet, up to 0.015 USDC), grades the answer, records it on HCS and returns the result. Query: url (https) or seller (ENS name), optional method, capability, body (JSON). Not charged if the seller cannot be audited.", mimeType: "application/json" },
+      "GET /report": { accepts: [{ scheme: "exact", price: PRICE, network: NETWORK, payTo }], description: "Trust report on an x402 seller: score, status, money lost to bad answers, and paid-audit evidence on Hedera", mimeType: "application/json" } },
     resourceServer,
   ),
 );
@@ -91,8 +97,49 @@ app.get("/report", async (req, res) => {
   res.json({
     ...rep,
     recommendation: rep.status === "overpriced" ? `overpriced: one good answer really costs ${rep.effectivePriceUsdc} USDC (list ${rep.priceUsdc})` : rep.status === "probation" ? "few audits so far: use with caution" : "fair: real cost close to the list price",
-    recent: records.slice(-5).map(r => ({ ok: r.ok, fails: r.fails, ms: r.ms, paid: r.amount, payment: hashscanTx(r.payTx), hcsSeq: r.seq })),
+    recent: records.slice(-5).map(r => ({ ok: r.ok, fails: r.fails, ms: r.ms, paid: r.amount, payment: r.payTx ? hashscanTx(r.payTx) : null, hcsSeq: r.seq })),
     evidence: `https://hashscan.io/testnet/topic/${topic}`,
+  });
+});
+
+// Commissioned audit (the main paid product). Another agent pays AUDIT_PRICE and names a seller; the auditor
+// subcontracts the purchase to that seller, grades it, publishes the record and keeps the difference.
+// Any refusal below answers 4xx, and x402 does not settle a payment for a 4xx answer, so the caller is not charged.
+const PRIVATE_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[?::1\]?|\[?f[cd])/i;
+app.get("/audit", async (req, res) => {
+  const sellers = await loadSellers();
+  const byName = req.query.seller ? sellers.find(s => canonical(s.name) === canonical(String(req.query.seller))) : undefined;
+  if (req.query.seller && !byName) return res.status(404).json({ error: "seller not found in the ENS directory", directory: "/sellers" });
+  let target = byName;
+  if (!target) {
+    let u: URL;
+    try { u = new URL(String(req.query.url ?? "")); } catch { return res.status(400).json({ error: "give ?url=https://... (an x402 endpoint) or ?seller=<ens name>" }); }
+    if (u.protocol !== "https:" || PRIVATE_HOST.test(u.hostname)) return res.status(400).json({ error: "only public https endpoints can be audited" });
+    let body: unknown;
+    if (req.query.body) { try { body = JSON.parse(String(req.query.body)); } catch { return res.status(400).json({ error: "body must be JSON" }); } }
+    const method = String(req.query.method ?? "GET").toUpperCase() === "POST" ? "POST" : "GET";
+    target = { id: "order", name: `${u.host}${u.pathname}`, capability: String(req.query.capability ?? "other"), url: u.toString(), method, body };
+  }
+  // Check the seller's own price quote before buying: Hedera testnet USDC, and no more than we can pay.
+  let q;
+  try { q = await readQuote(target.capability === "weather" ? `${target.url}?lat=35.7&lon=140.8` : target.url, { method: target.method, body: target.body }); } catch { q = { status: 0 }; }
+  if (q.status !== 402 || !q.accept) {
+    return res.status(422).json({ error: q.status === 402 ? "the seller does not accept Hedera testnet" : `the seller did not answer with an x402 price quote (HTTP ${q.status})`, charged: false });
+  }
+  if (q.accept.asset !== USDC_TOKEN_ID || Number(q.accept.amount) > MAX_SELLER_PRICE) {
+    return res.status(422).json({ error: `the seller asks ${q.accept.amount} of ${q.accept.asset}; this order covers at most ${MAX_SELLER_PRICE} USDC base units`, charged: false });
+  }
+  const steps: Step[] = [];
+  const rec = (await auditSeller(target, e => steps.push(e), { order: true })) as AuditRecord | undefined;
+  if (!rec) return res.status(502).json({ error: "the audit could not be completed", steps, charged: false });
+  const graded = steps.find(e => e.step === "graded") as Extract<Step, { step: "graded" }> | undefined;
+  const recorded = steps.find(e => e.step === "recorded") as Extract<Step, { step: "recorded" }> | undefined;
+  await new Promise(r => setTimeout(r, 5000)); // let the mirror node catch up with the new HCS message
+  const rep = computeReputation(await readRecords(undefined, undefined, true), n => (n === target!.name ? target!.capability : sellers.find(s => s.name === n)?.capability)).find(r => r.seller === canonical(target!.name));
+  res.json({
+    seller: target.name, url: target.url, ok: rec.ok, fails: rec.fails, checks: graded?.checks ?? [{ name: "available", pass: false, detail: "seller unreachable" }],
+    paidToSeller: rec.amount, payment: rec.payTx ? hashscanTx(rec.payTx) : null, hcsSeq: recorded?.seq ?? null, evidence: `https://hashscan.io/testnet/topic/${topic}`,
+    reputation: rep ?? null,
   });
 });
 

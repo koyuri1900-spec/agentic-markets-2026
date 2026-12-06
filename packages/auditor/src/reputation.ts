@@ -31,7 +31,8 @@ export function computeReputation(records: AuditRecord[], capabilityOf: (seller:
     rs.forEach((r, i) => { const wi = RECENCY ** (rs.length - 1 - i); w += wi; if (r.ok) wp += wi; });
     const score = (wp + 1) / (w + 2); // Laplace smoothing: unknown sellers start at 0.5
     const lossUsdc = rs.filter(r => !r.ok).reduce((s, r) => s + Number(r.amount) / 1e6, 0);
-    const priceUsdc = Number(rs[rs.length - 1]!.amount) / 1e6;
+    const paidRs = rs.filter(r => Number(r.amount) > 0);
+    const priceUsdc = paidRs.length ? Number(paidRs[paidRs.length - 1]!.amount) / 1e6 : 0;
     const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
     return { seller, audits: rs.length, passed, score: Math.round(score * 1000) / 1000, status: "fair" as Reputation["status"], lossUsdc: r6(lossUsdc), priceUsdc: r6(priceUsdc), effectivePriceUsdc: r6(priceUsdc / score) };
   }).map((r, _i, all) => {
