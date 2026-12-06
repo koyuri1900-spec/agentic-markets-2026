@@ -28,14 +28,15 @@ export type Step =
   | { step: "recorded"; seller: string; seq: string; link: string }
   | { step: "error"; seller: string; message: string };
 
-export async function auditSeller(s: Seller, emit: (e: Step) => void = () => {}, opts: { order?: boolean } = {}) {
+export async function auditSeller(s: Seller, emit: (e: Step) => void = () => {}, opts: { order?: boolean; expect?: string[] } = {}) {
   try {
     emit({ step: "discover", seller: s.name, url: s.ensUrl ?? s.url, price: s.price, payTo: s.payTo, ensStatus: s.ensStatus, capability: s.capability, operator: s.operator });
     const weather = s.capability === "weather";
     const spot = weather ? await randomSpot() : undefined;
     const url = spot ? `${s.url}?lat=${spot.lat}&lon=${spot.lon}` : s.url;
     const tests = TEST_QUESTIONS[s.capability];
-    const test = tests ? tests[Math.floor(Math.random() * tests.length)] : undefined;
+    // an order may bring its own known answer (?expect=...): then the caller's request body is used as is
+    const test = opts.expect?.length ? { body: s.body, expect: opts.expect } : tests ? tests[Math.floor(Math.random() * tests.length)] : undefined;
     let p: Awaited<ReturnType<typeof buy>>;
     try {
       p = await buy(url, { method: s.method, body: test?.body ?? s.body });

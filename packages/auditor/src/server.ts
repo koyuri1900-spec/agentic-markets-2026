@@ -200,7 +200,9 @@ app.get("/audit", async (req, res) => {
   }
   ordersToday++;
   const steps: Step[] = [];
-  const rec = (await auditSeller(target, e => steps.push(e), { order: true })) as AuditRecord | undefined;
+  // optional known answer: comma-separated words, one of which the answer must contain (e.g. ask 17*23, expect=391)
+  const expect = req.query.expect ? String(req.query.expect).split(",").map(w => w.trim()).filter(Boolean).slice(0, 10) : undefined;
+  const rec = (await auditSeller(target, e => steps.push(e), { order: true, expect })) as AuditRecord | undefined;
   if (!rec) return res.status(502).json({ error: "the audit could not be completed", steps, charged: false });
   const graded = steps.find(e => e.step === "graded") as Extract<Step, { step: "graded" }> | undefined;
   const recorded = steps.find(e => e.step === "recorded") as Extract<Step, { step: "recorded" }> | undefined;
