@@ -19,7 +19,7 @@ export type AuditRecord = {
 };
 
 let client: Client | undefined;
-function auditorClient() {
+export function auditorClient() {
   client ??= Client.forTestnet().setOperator(
     AccountId.fromString(need("HEDERA_AUDITOR_ACCOUNT_ID")),
     PrivateKey.fromStringECDSA(need("HEDERA_AUDITOR_PRIVATE_KEY")),
