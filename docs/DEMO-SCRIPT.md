@@ -43,11 +43,12 @@
 
 > I press "Run one audit round".
 > The auditor pays each seller with USDC on Hedera, through x402. Here is the real payment on HashScan.
+> It asks about a random place in Japan every time, so the seller cannot tell it from a normal customer.
 > Then it compares the answer with the official observation from the Japan Meteorological Agency.
 > The honest seller matches. The cheap seller returned wrong numbers — or nothing at all.
 > Every audit is written to a Hedera Consensus Service topic, together with the payment ID. Anyone can check it.
 
-（訳：ボタンを押す。調査員は x402 で各売り手に Hedera の USDC を払う。これが HashScan 上の本物の支払い。次に、答えを気象庁の公式観測と比べる。正直な売り手は一致。安い売り手はでたらめな数字か、何も返さない。すべての調査は支払い番号つきで HCS に記録され、誰でも確かめられる。）
+（訳：ボタンを押す。調査員は x402 で各売り手に Hedera の USDC を払う。これが HashScan 上の本物の支払い。毎回ランダムな場所を尋ねるので、売り手には普通のお客と見分けがつかない。次に、答えを気象庁の公式観測と比べる。正直な売り手は一致。安い売り手はでたらめな数字か、何も返さない。すべての調査は支払い番号つきで HCS に記録され、誰でも確かめられる。）
 
 ## 場面4（1:50〜2:25）点数と実質の値段
 **画面：** カードの「score」「list price」「real cost」を指す。

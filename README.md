@@ -15,7 +15,7 @@ Agent marketplaces let anyone sell an API behind an x402 paywall. A buying agent
 
 1. **Discover (ENS).** The auditor reads the directory `mysteryshopper-x402.eth` (`agentmarket.sellers`) and each seller subname: endpoint, price, Hedera `payTo`, capability.
 2. **Pay (x402 on Hedera).** It buys exactly like a normal customer: USDC on `hedera:testnet`, settled through the public x402 facilitator.
-3. **Check (deterministic).** Weather sellers: the answer is compared with the official observation from the Japan Meteorological Agency (AMeDAS, nearest station) — paid, delivered, latency ≤ 5 s, temperature within ±3 °C, wind within ±12 km/h. **Any other x402 seller** (e.g. another team's search API): paid, **charged exactly the quoted amount** (checked on the mirror node), delivered, latency ≤ 10 s, and the answer has the fields its own x402 bazaar listing advertises. **No AI decides pass/fail.**
+3. **Check (deterministic).** Weather sellers are asked about **a different random place in Japan for every audit** (a JMA AMeDAS station reporting right now, with a small random offset), so a seller cannot spot the auditor by its question; the answer is compared with that station's official observation from the Japan Meteorological Agency — paid, delivered, latency ≤ 5 s, temperature within ±3 °C, wind within ±12 km/h. **Any other x402 seller** (e.g. another team's search API): paid, **charged exactly the quoted amount** (checked on the mirror node), delivered, latency ≤ 10 s, and the answer has the fields its own x402 bazaar listing advertises. **No AI decides pass/fail.**
 4. **Record (HCS).** Each audit is a message on HCS topic `0.0.11708215` with the x402 payment transaction id, the seller's answer and the reference value. Only messages paid by the auditor account count, so anyone can recompute every score from the public mirror node. After each round the auditor also publishes **its own books** (revenue from others, audit spend, fees, own funding) on the same topic.
 5. **Score and price.** Score = recency-weighted (passed + 1) / (audits + 2). We also publish the **real cost of one good answer = list price ÷ score**. The "cheap" bad seller lists at 0.0005 USDC but really costs ~0.004 USDC per good answer — 3–4× the honest seller.
 6. **Write a cost verdict to ENS.** Nobody is banned. After ≥ 4 audits each seller gets `agentmarket.verdict` = `fair` or `overpriced` (real cost more than 2× the cheapest real cost among sellers of the same capability), plus `agentmarket.score` and `agentmarket.effective-price`, on its own ENS subname. Before that it is `probation`. Any agent resolving the name can compare real costs without trusting us; a bad seller leaves the market naturally because nobody rational buys it.
@@ -73,6 +73,11 @@ pnpm serve                           # same as dev, plus a public Cloudflare tun
 **Existing libraries and services used:** `@x402/*` (x402 v2 client, server middleware and Hedera scheme), `@hiero-ledger/sdk` (Hedera), `viem` and `@ensdomains/ensjs` (ENSv2 on Sepolia), Express, the public x402.org facilitator, the Hedera mirror node, JMA AMeDAS open data, Open-Meteo (the honest seller's data source), Cloudflare quick tunnels. The Hedera agent skills in `.claude/skills/` are Hedera's own published skills (see their license), used as reference only.
 
 **AI usage:** the code was written with Claude Code (Anthropic) as a pair programmer, directed by the author. The running product uses no AI model: all grading and scoring is deterministic code, so any result can be re-computed from public data.
+
+## Limits (honest)
+
+- **Payer account.** Every audit is paid from the same auditor account, and that account is public on HCS. A seller that watches for it could answer the auditor honestly and cheat everyone else. Today the random place makes the question itself look like any customer's; the next step is to pay from a rotating pool of fresh accounts and to publish each audit with a delay.
+- **Small sample.** Scores are built from a handful of audits per seller; the recency weighting and the probation period (< 4 audits) keep early verdicts cautious.
 
 ## Roadmap
 

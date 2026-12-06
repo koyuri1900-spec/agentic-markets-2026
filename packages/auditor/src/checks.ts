@@ -28,13 +28,34 @@ async function nearestStation(lat: number, lon: number) {
   return best!;
 }
 
-export async function referenceWeather(lat: number, lon: number): Promise<Reference> {
+type Obs = Record<string, { temp?: [number, number]; wind?: [number, number] }>;
+async function latestObservations(): Promise<{ latest: string; obs: Obs }> {
+  const latest = (await (await fetch(`${JMA}/data/latest_time.txt`)).text()).trim(); // e.g. 2026-12-06T00:40:00+09:00
+  const stamp = latest.slice(0, 19).replace(/[-:T]/g, "");
+  return { latest, obs: (await (await fetch(`${JMA}/data/map/${stamp}.json`)).json()) as Obs };
+}
+
+export type Spot = { lat: number; lon: number; name: string; stationId?: string };
+
+/** A different place for every audit, so a seller cannot recognise the auditor by always seeing the same
+ *  question: a random JMA AMeDAS station that is reporting temperature and wind right now, with a small
+ *  random offset so the coordinates are not exactly the station's. */
+export async function randomSpot(): Promise<Spot> {
+  stations ??= (await (await fetch(`${JMA}/const/amedastable.json`)).json()) as Record<string, Station>;
+  const { obs } = await latestObservations();
+  const ids = Object.keys(obs).filter(id => obs[id]?.temp?.[0] != null && obs[id]?.wind?.[0] != null && stations![id]);
+  const id = ids[Math.floor(Math.random() * ids.length)];
+  const st = stations[id];
+  const jitter = () => Math.round((Math.random() - 0.5) * 0.02 * 1000) / 1000;
+  return { lat: +(st.lat[0] + st.lat[1] / 60 + jitter()).toFixed(3), lon: +(st.lon[0] + st.lon[1] / 60 + jitter()).toFixed(3), name: st.enName, stationId: id };
+}
+
+export async function referenceWeather(lat: number, lon: number, stationId?: string): Promise<Reference> {
   try {
-    const [id, st] = await nearestStation(lat, lon);
-    const latest = (await (await fetch(`${JMA}/data/latest_time.txt`)).text()).trim(); // e.g. 2026-12-06T00:40:00+09:00
-    const stamp = latest.slice(0, 19).replace(/[-:T]/g, "");
-    const obs = ((await (await fetch(`${JMA}/data/map/${stamp}.json`)).json()) as Record<string, { temp?: [number, number]; wind?: [number, number] }>)[id];
-    if (!obs?.temp || !obs?.wind) throw new Error("no observation");
+    const [id, st] = stationId && stations?.[stationId] ? [stationId, stations[stationId]] as const : await nearestStation(lat, lon);
+    const { latest, obs: all } = await latestObservations();
+    const obs = all[id];
+    if (obs?.temp?.[0] == null || obs?.wind?.[0] == null) throw new Error("no observation");
     return { temperatureC: obs.temp[0], windKmh: Math.round(obs.wind[0] * 3.6 * 10) / 10, source: "JMA AMeDAS (official observation)", station: `${st.enName} (${id})`, observedAt: latest };
   } catch {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,wind_speed_10m&timezone=Asia%2FTokyo`;

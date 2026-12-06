@@ -3,16 +3,17 @@
 import { hashscanTx } from "@am/shared";
 import type { Seller } from "./sellers.js";
 import { buy } from "./pay.js";
-import { gradeWeather, gradeGeneric, chargedAsQuoted, referenceWeather, type CheckResult, type Reference } from "./checks.js";
+import { gradeWeather, gradeGeneric, chargedAsQuoted, referenceWeather, randomSpot, type Spot, type CheckResult, type Reference } from "./checks.js";
 import { publish, type AuditRecord } from "./hcs.js";
 
-export const SPOT = { lat: 35.73, lon: 140.83, name: "Choshi port" };
+/** Where weather sellers are asked about: a new random JMA station for every audit (see randomSpot). */
+export const SPOT = { mode: "random", name: "a random JMA AMeDAS station in Japan, new for every audit" };
 
 export type Step =
   | { step: "discover"; seller: string; url: string; price?: string; payTo?: string; ensStatus?: string; capability?: string; operator?: string }
   | { step: "paid"; seller: string; amount: string; payTo: string; payTx: string; link: string; ms: number }
   | { step: "unpaid"; seller: string; status: number }
-  | { step: "answer"; seller: string; got: unknown; ref?: Reference; expectKeys?: string[] }
+  | { step: "answer"; seller: string; got: unknown; ref?: Reference; expectKeys?: string[]; spot?: Spot }
   | { step: "graded"; seller: string; ok: boolean; checks: CheckResult[] }
   | { step: "recorded"; seller: string; seq: string; link: string }
   | { step: "error"; seller: string; message: string };
@@ -21,7 +22,8 @@ export async function auditSeller(s: Seller, emit: (e: Step) => void = () => {})
   try {
     emit({ step: "discover", seller: s.name, url: s.ensUrl ?? s.url, price: s.price, payTo: s.payTo, ensStatus: s.ensStatus, capability: s.capability, operator: s.operator });
     const weather = s.capability === "weather";
-    const url = weather ? `${s.url}?lat=${SPOT.lat}&lon=${SPOT.lon}` : s.url;
+    const spot = weather ? await randomSpot() : undefined;
+    const url = spot ? `${s.url}?lat=${spot.lat}&lon=${spot.lon}` : s.url;
     const p = await buy(url, { method: s.method, body: s.body });
     if (!p.payTx) {
       emit({ step: "unpaid", seller: s.name, status: p.status });
@@ -30,9 +32,9 @@ export async function auditSeller(s: Seller, emit: (e: Step) => void = () => {})
     emit({ step: "paid", seller: s.name, amount: p.amount ?? "0", payTo: p.payTo ?? "?", payTx: p.payTx, link: hashscanTx(p.payTx), ms: p.ms });
     let checks: CheckResult[];
     let got: AuditRecord["got"], refRec: AuditRecord["ref"];
-    if (weather) {
-      const ref = await referenceWeather(SPOT.lat, SPOT.lon);
-      emit({ step: "answer", seller: s.name, got: p.body, ref });
+    if (spot) {
+      const ref = await referenceWeather(spot.lat, spot.lon, spot.stationId);
+      emit({ step: "answer", seller: s.name, got: p.body, ref, spot });
       checks = gradeWeather(p.status, p.body as never, p.ms, ref, true);
       const b = (p.body ?? {}) as { temperatureC?: unknown; windKmh?: unknown };
       const num = (v: unknown) => (typeof v === "number" ? v : null);

@@ -88,7 +88,7 @@ function renderRecent() {
     <td class="num">${r.got ? `${r.got.t ?? '—'} °C · ${r.got.w ?? '—'} km/h` : '—'}</td>
     <td class="num">${r.ref ? `${r.ref.t} °C · ${r.ref.w} km/h` : '—'}${r.ref && r.ref.src ? `<br><span class="meta">${esc(r.ref.src)}</span>` : ''}</td>
     <td class="num">${r.ms} ms</td><td><a href="${esc(r.payment)}" target="_blank">${usdc(r.amount)} USDC ↗</a></td></tr>`).join('');
-  $('topic').innerHTML = `Every row is a message on <a target="_blank" href="https://hashscan.io/testnet/topic/${esc(state.topic)}">HCS topic ${esc(state.topic)} ↗</a>, paid by the auditor and carrying the x402 payment id. Spot: ${esc(state.spot.name)} (${state.spot.lat}, ${state.spot.lon}).`;
+  $('topic').innerHTML = `Every row is a message on <a target="_blank" href="https://hashscan.io/testnet/topic/${esc(state.topic)}">HCS topic ${esc(state.topic)} ↗</a>, paid by the auditor and carrying the x402 payment id. Weather sellers are asked about ${esc(state.spot.name)}, so a seller cannot tell the auditor from a normal customer by its question.`;
 }
 async function refresh() {
   try { state = await (await fetch('live/state')).json(); }
@@ -117,7 +117,9 @@ $('run').onclick = () => {
       case 'paid': push(e.seller, '2', 'pass', `Paid ${usdc(e.amount)} USDC via x402 <span class="ja">支払い完了</span> · <a target="_blank" href="${esc(e.link)}">HashScan ↗</a> · ${e.ms} ms`); log(`${e.seller}: paid ${usdc(e.amount)} USDC`); break;
       case 'answer': {
         const g = e.got || {};
-        push(e.seller, '3', 'wait', `Answer vs own measurement <span class="ja">答えと本物の値を比べる</span><div class="cmp"><span></span><b>seller</b><b>auditor</b><span>temp</span><span>${esc(g.temperatureC ?? '—')} °C</span><span>${e.ref.temperatureC} °C</span><span>wind</span><span>${esc(g.windKmh ?? '—')} km/h</span><span>${e.ref.windKmh} km/h</span></div><span class="meta">reference: ${esc(e.ref.source)}${e.ref.station ? ' · ' + esc(e.ref.station) : ''}${e.ref.observedAt ? ' · ' + esc(e.ref.observedAt.slice(11,16)) : ''}</span>${g.note ? `<span class="meta">seller said: "${esc(g.note)}"</span>` : ''}`);
+        if (!e.ref) { push(e.seller, '3', 'wait', `Answer received <span class="ja">答えを受け取った</span><br><span class="meta">${esc(typeof g === 'string' ? g : JSON.stringify(g)).slice(0, 220)}</span>${e.expectKeys?.length ? `<br><span class="meta">advertised fields: ${esc(e.expectKeys.join(', '))}</span>` : ''}`); break; }
+        const where = e.spot ? `<span class="meta">asked about ${esc(e.spot.lat)}, ${esc(e.spot.lon)} (near ${esc(e.spot.name)}, picked at random)</span><br>` : '';
+        push(e.seller, '3', 'wait', `Answer vs own measurement <span class="ja">答えと本物の値を比べる</span><br>${where}<div class="cmp"><span></span><b>seller</b><b>auditor</b><span>temp</span><span>${esc(g.temperatureC ?? '—')} °C</span><span>${e.ref.temperatureC} °C</span><span>wind</span><span>${esc(g.windKmh ?? '—')} km/h</span><span>${e.ref.windKmh} km/h</span></div><span class="meta">reference: ${esc(e.ref.source)}${e.ref.station ? ' · ' + esc(e.ref.station) : ''}${e.ref.observedAt ? ' · ' + esc(e.ref.observedAt.slice(11,16)) : ''}</span>${g.note ? `<span class="meta">seller said: "${esc(g.note)}"</span>` : ''}`);
         break; }
       case 'graded': push(e.seller, e.ok ? '✓' : '✗', e.ok ? 'pass' : 'fail', `<b>${e.ok ? 'PASS' : 'FAIL'}</b> <span class="ja">${e.ok ? '合格' : '不合格'}</span><br>${e.checks.map(c => `<span class="${c.pass ? 'pass' : 'fail'}">${c.pass ? '✓' : '✗'} ${esc(c.name)}</span><span class="ja">${JA[c.name] || ''}</span> <span class="meta">${esc(c.detail)}</span>`).join('<br>')}`); log(`${e.seller}: ${e.ok ? 'PASS' : 'FAIL'}`); break;
       case 'recorded': push(e.seller, '4', 'pass', `Recorded on Hedera HCS #${esc(e.seq)} <span class="ja">公開台帳に記録</span> · <a target="_blank" href="${esc(e.link)}">topic ↗</a>`); break;
