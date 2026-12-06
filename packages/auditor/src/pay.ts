@@ -2,10 +2,14 @@
 import { wrapFetchWithPayment, x402Client, decodePaymentResponseHeader } from "@x402/fetch";
 import { createClientHederaSigner, PrivateKey } from "@x402/hedera";
 import { ExactHederaScheme } from "@x402/hedera/exact/client";
-import { NETWORK, need } from "@am/shared";
+import { NETWORK, USDC_TOKEN_ID, need } from "@am/shared";
 
 const signer = createClientHederaSigner(need("HEDERA_AUDITOR_ACCOUNT_ID"), PrivateKey.fromStringECDSA(need("HEDERA_AUDITOR_PRIVATE_KEY")), { network: NETWORK });
-const client = new x402Client().register(NETWORK, new ExactHederaScheme(signer));
+// Sellers may quote both HBAR and USDC on the same network: always pay (and grade) the USDC option.
+type Accept = { network: string; asset: string };
+const pickAccept = <T extends Accept>(list: T[]): T | undefined =>
+  list.find(x => x.network === NETWORK && x.asset === USDC_TOKEN_ID) ?? list.find(x => x.network === NETWORK) ?? list[0];
+const client = new x402Client((_v, reqs) => pickAccept(reqs)!).register(NETWORK, new ExactHederaScheme(signer));
 const payFetch = wrapFetchWithPayment(fetch, client);
 
 export type Purchase = {
@@ -28,7 +32,7 @@ export async function buy(url: string, spec: CallSpec = {}): Promise<Purchase> {
       accepts: { payTo: string; amount: string; asset: string; network: string; maxTimeoutSeconds?: number }[];
       extensions?: { bazaar?: { info?: { input?: { body?: unknown }; output?: { example?: Record<string, unknown> } } } };
     };
-    const a = req.accepts.find(x => x.network === NETWORK) ?? req.accepts[0];
+    const a = pickAccept(req.accepts);
     ({ payTo, amount, asset } = a ?? {});
     quoteNetwork = a?.network;
     maxTimeoutSeconds = a?.maxTimeoutSeconds;
@@ -55,6 +59,6 @@ export async function readQuote(url: string, spec: CallSpec = {}) {
   const pr = r.headers.get("PAYMENT-REQUIRED");
   if (r.status !== 402 || !pr) return { status: r.status };
   const req = JSON.parse(Buffer.from(pr, "base64").toString("utf8")) as { accepts: { payTo: string; amount: string; asset: string; network: string }[] };
-  const a = req.accepts.find(x => x.network === NETWORK);
+  const a = pickAccept(req.accepts.filter(x => x.network === NETWORK));
   return { status: r.status, accept: a };
 }

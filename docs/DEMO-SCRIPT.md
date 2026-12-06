@@ -21,60 +21,63 @@
 
 ---
 
-## 場面1（0:00〜0:25）実況ページの上部
-**画面：** 実況ページ。売り手のカード（自作2つ＋他チーム2つ）が見えている。
+## 場面1（0:00〜0:20）実況ページの上部
+**画面：** 実況ページ。売り手のカードが見えている。
 
-> AI agents can now buy data from other agents with x402.
-> But before paying, an agent cannot know if the seller is honest.
-> I built a mystery shopper: an agent that actually buys, checks the answer, and publishes the result on Hedera.
+> AI agents can now pay other agents for data.
+> But before buying, an agent cannot know whether the seller can be trusted.
+> There is no word of mouth for agents yet.
 
-（訳：AI は x402 で他の AI からデータを買える。でも払う前に、売り手が正直かは分からない。そこで、実際に買い、答えを確かめ、結果を Hedera に公開する覆面調査員を作った。）
+（訳：AI が他の AI にお金を払ってデータを買う時代が来た。でも買う前には、相手が信用できるか分からない。口コミのような仕組みが、AI の世界にはまだない。）
 
-## 場面2（0:25〜0:50）売り手のカードを指す
-**画面：** マウスで2枚のカードを順に示す。
+## 場面2（0:20〜0:40）同じ画面
+> So I built a mystery shopper agent.
+> It buys like a normal customer, checks the answer it receives, and publishes the result where no one can change it.
 
-> Here are two weather sellers. Both were found in ENS, under mysteryshopper-x402.eth.
-> The first one is honest. The second one is cheaper — half the price.
-> Which one should an agent buy from?
+（訳：そこで覆面調査員の AI を作った。普通のお客として買い、届いた答えを確かめ、誰も書き換えられない場所に結果を公開する。）
 
-（訳：天気の売り手が2つ。どちらも ENS の名前から見つけた。1つ目は正直、2つ目は半額で安い。AI はどちらから買うべきか。）
+## 場面3（0:40〜1:40）2枚のカード → ボタン → 結果
+**画面：** 2枚のカードを順に示し、「Run one audit round」を押す。手順が出るのを見せ、HashScan のリンクを1つ開いて戻る。
 
-## 場面3（0:50〜1:50）ボタンを押して1回調べる
-**画面：** 「Run one audit round」を押す。カードの中に手順が順に出るのを見せる。
+> Here are two agents that sell current weather data.
+> One charges 0.001 USDC per request. The other charges half of that.
+> I press the button, and the auditor buys from both, with real payments.
+> It then compares the temperature and wind it received with what the Japan Meteorological Agency actually observed at the same time.
+> The difference is clear.
+> The first seller mostly matches the observation.
+> The cheaper one mostly returns numbers far from reality — or takes the money and returns nothing.
 
-> I press "Run one audit round".
-> The auditor pays each seller with USDC on Hedera, through x402. Here is the real payment on HashScan.
-> It asks about a random place in Japan every time, so the seller cannot tell it from a normal customer.
-> Then it compares the answer with the official observation from the Japan Meteorological Agency.
-> The honest seller matches. The cheap seller returned wrong numbers — or nothing at all.
-> Every audit is written to a Hedera Consensus Service topic, together with the payment ID. Anyone can check it.
+（訳：いまの天気のデータを売る AI が2つ。1回 0.001 USDC と、その半値。ボタンを押すと、調査員が両方から本物のお金で買う。届いた気温と風を、気象庁が同じ時刻に観測した値と比べると違いがはっきり出る。高い方はほとんど観測と一致。半値の方は、かけ離れた数字か、お金を受け取って何も返さないことが大半。）
 
-（訳：ボタンを押す。調査員は x402 で各売り手に Hedera の USDC を払う。これが HashScan 上の本物の支払い。毎回ランダムな場所を尋ねるので、売り手には普通のお客と見分けがつかない。次に、答えを気象庁の公式観測と比べる。正直な売り手は一致。安い売り手はでたらめな数字か、何も返さない。すべての調査は支払い番号つきで HCS に記録され、誰でも確かめられる。）
+## 場面4（1:40〜2:15）点数と実質の値段
+**画面：** カードの「score」「real cost」を指す。
 
-## 場面4（1:50〜2:25）点数と実質の値段
-**画面：** カードの「score」「list price」「real cost」を指す。
+> The auditor turns this into two numbers: how often the answer was right, and the real cost of one right answer.
+> The cheap seller has not passed a single audit so far.
+> Even counted generously, one right answer from it costs about four times more.
+> The seller still sets its own price.
+> But while these numbers are public, buyers will not come back unless it improves its quality or lowers its price.
 
-> The score is computed only from these public records. No AI decides it.
-> Look at the real cost of one good answer.
-> The cheap seller lists at half the price, but one good answer really costs about four times more.
-> Cheap is expensive.
+（訳：結果を2つの数字にまとめる。正しかった割合と、正しい答え1回あたりの値段。半値の売り手は、これまで一度も合格していない。甘めに数えても、正しい答え1つに約4倍かかる。値段を決めるのは売り手自身。ただ数字が公開されている限り、質を上げるか値段を下げなければ買い手は戻らない。）
 
-（訳：点数は公開記録だけから計算し、AI は判定しない。正しい答え1回あたりの実質の値段を見てほしい。安い売り手は定価が半額でも、実際は約4倍高い。安物は高くつく。）
+## 場面5（2:15〜2:45）技術の要点
+**画面：** ENS アプリで `bad.mysteryshopper-x402.eth` のテキスト記録、または HCS のトピック（HashScan）。
 
-## 場面5（2:25〜2:50）ENS の判定
-**画面：** ENS アプリで `bad.mysteryshopper-x402.eth` のテキスト記録を見せる（agentmarket.verdict = overpriced）。ENS アプリで表示できない場合は、実況ページのカードの「ENS verdict: overpriced」を指せばよい。
+> It is built on three pieces.
+> Payments use x402, so agents can pay small amounts on the spot, in USDC on Hedera.
+> Every result is written to the Hedera Consensus Service, together with its payment ID, so it cannot be changed.
+> And in ENS, a phone book for agents, the auditor writes those two numbers onto each seller's page.
+> Any agent can check them against the public record, without trusting me.
 
-> Nobody is banned. The auditor writes a cost verdict into each seller's entry in its ENS directory: fair, or overpriced.
-> Any agent that resolves this name can compare the real cost, without trusting me. A bad seller simply loses its buyers.
+（訳：仕組みは3つ。支払いは x402 で、Hedera の USDC をその場で少額払う。結果は支払い番号と一緒に Hedera の HCS に残し、書き換えられない。AI 用の電話帳 ENS の各売り手のページに2つの数字を書き込む。誰でも、私を信じずに公開記録で確かめられる。）
 
-（訳：誰も追放はしない。調査員は ENS の名簿にある各売り手の記録に「適正」か「割高」かの判定を書く。この名前を引いた AI は誰でも、私を信用せずに実質の値段を比べられる。悪い売り手は、ただ客を失っていく。）
+## 場面6（2:45〜3:10）お金の流れと締め
+**画面：** 概要ページ `localhost:4000/`（収支）。
 
-## 場面6（2:50〜3:15）お金の流れと締め
-**画面：** 概要ページ `localhost:4000/`（収支と、買い方のコード例）。
-
-> Other agents can order an audit of any x402 seller for 0.02 USDC. The auditor buys from that seller, grades it, and returns an on-chain certificate. It takes a job, pays another agent for part of it, and keeps the margin.
-> Weather is just the test bench. Today, four other teams asked for an audit, or were audited this way — including an AI inference service that was asked a question with a known answer. Every audit is real revenue for them.
-> Trust between agents should come from paid, public evidence — not from ratings.
+> Other agents can also ask the auditor to check any seller, for 0.02 USDC.
+> The auditor pays the seller, and keeps the difference as its income.
+> During this hackathon, I was also able to check sellers from four other teams.
+> I believe trust between agents should grow from paid, public evidence — not from star ratings.
 > Thank you.
 
-（訳：他の AI は、どの x402 の売り手についても 0.02 USDC で検査を注文できる。調査員はその売り手から買って採点し、台帳上の証明書を返す。仕事を受け、一部を他の AI に払い、差額を得る。天気は試験台にすぎない。今日、他の4チームの売り手を同じ方法で調べた（自分から検査を頼んできたチームもある）。AI の推論には、答えの分かっている質問をした。その支払いは彼らの本物の収入になる。AI 同士の信頼は、評価の星ではなく、お金を払った公開の証拠から生まれるべきだ。ありがとうございました。）
+（訳：ほかの AI も 0.02 USDC で調査を頼める。調査員は売り手に代金を払い、差額が収入になる。この大会でも、ほかの4チームの売り手を調べさせていただいた。AI 同士の信頼は、星の数ではなく、お金を払って確かめた公開の証拠から育つべきだと考えている。ありがとうございました。）
