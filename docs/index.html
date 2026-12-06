@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mystery Shopper for x402 agents — find the live demo through ENS</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; color: #1b1b1b; }
+  code { background: #f2f2f2; padding: 1px 4px; border-radius: 4px; }
+  .box { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin: 16px 0; }
+  .ok { color: #1a7f37; } .bad { color: #b42318; } .mute { color: #666; font-size: 14px; }
+  a.btn { display: inline-block; background: #1b1b1b; color: #fff; padding: 8px 14px; border-radius: 6px; text-decoration: none; }
+</style>
+</head>
+<body>
+<h1>Mystery Shopper for x402 agents</h1>
+<p>An agent that buys from x402 sellers on Hedera, checks every answer, publishes each paid audit on Hedera HCS, and writes a cost verdict into ENS.</p>
+
+<div class="box">
+  <p><b>Finding the live demo through ENS…</b> This page has no address written in it. It reads the text record
+  <code>agent-endpoint[web]</code> of <code>auditor.mysteryshopper-x402.eth</code> (ENSv2, Sepolia) in your browser, the same way any agent discovers the auditor.</p>
+  <p id="status" class="mute">resolving…</p>
+  <p id="go"></p>
+</div>
+
+<div class="box">
+  <p><b>Evidence that does not depend on the demo server</b></p>
+  <ul>
+    <li>Every paid audit, with its x402 payment id: <a href="https://hashscan.io/testnet/topic/0.0.11708215" target="_blank">HCS topic 0.0.11708215 on HashScan</a></li>
+    <li>The auditor's account and its payments: <a href="https://hashscan.io/testnet/account/0.0.11708160" target="_blank">0.0.11708160 on HashScan</a></li>
+    <li>The ENS directory: <a href="https://sepolia.app.ens.domains/mysteryshopper-x402.eth" target="_blank">mysteryshopper-x402.eth</a></li>
+    <li>Source and README: <a href="https://github.com/koyuri1900-spec/agentic-markets-2026" target="_blank">GitHub</a></li>
+  </ul>
+  <p class="mute">The demo server runs on the author's own PC behind a Cloudflare tunnel, so its address changes when it restarts; the auditor rewrites its ENS record each time. If it is offline, the records above are still complete.</p>
+</div>
+
+<script type="module">
+  const $ = id => document.getElementById(id);
+  try {
+    const { createPublicClient, http } = await import("https://esm.sh/viem@2.58.8");
+    const { sepolia } = await import("https://esm.sh/viem@2.58.8/chains");
+    const { normalize } = await import("https://esm.sh/viem@2.58.8/ens");
+    const client = createPublicClient({ chain: sepolia, transport: http("https://ethereum-sepolia-rpc.publicnode.com") });
+    const url = await client.getEnsText({ name: normalize("auditor.mysteryshopper-x402.eth"), key: "agent-endpoint[web]" });
+    if (!url) throw new Error("no endpoint record");
+    const base = url.endsWith("/") ? url : url + "/";
+    $("status").innerHTML = `ENS says the auditor is at <code>${base.replace(/</g, "&lt;")}</code>. Checking that it is online…`;
+    let online = false;
+    try { online = (await fetch(base + "health", { signal: AbortSignal.timeout(8000) })).ok; } catch {}
+    if (online) {
+      $("status").innerHTML = `<span class="ok">Online.</span> Resolved from ENS: <code>${base.replace(/</g, "&lt;")}</code>`;
+      $("go").innerHTML = `<a class="btn" href="${base}live.html">Open the live demo</a> &nbsp; <a href="${base}">overview and economics</a>`;
+    } else {
+      $("status").innerHTML = `<span class="bad">The demo server is offline right now</span> (last address in ENS: <code>${base.replace(/</g, "&lt;")}</code>). The public evidence below is complete without it.`;
+    }
+  } catch (e) {
+    $("status").innerHTML = `<span class="bad">Could not read ENS (${String(e.message).replace(/</g, "&lt;")}).</span> The public evidence below is complete without it.`;
+  }
+</script>
+</body>
+</html>

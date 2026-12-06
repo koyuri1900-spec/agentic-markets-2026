@@ -5,6 +5,7 @@ import { discoverSellers, ENS_PARENT } from "./ens.js";
 export type Seller = {
   id: string; name: string; capability: string; url: string; ensUrl?: string;
   ensStatus?: string; // the verdict currently written in ENS
+  ensScore?: string; // the score currently written in ENS
   price?: string; payTo?: string; method?: string; body?: unknown; operator?: string;
 };
 
@@ -31,7 +32,7 @@ export async function loadSellers(): Promise<Seller[]> {
   try {
     const found = (await discoverSellers()).filter(s => s.url);
     if (!found.length) throw new Error("no sellers in ENS");
-    cache = { at: Date.now(), list: found.map(s => ({ id: s.name.split(".")[0]!, name: s.name, capability: s.capability, url: viaLocal(s.url), ensUrl: s.url, ensStatus: s.status, price: s.price, payTo: s.payTo, method: s.method || undefined, body: s.body ? JSON.parse(s.body) : undefined, operator: s.operator || undefined })) };
+    cache = { at: Date.now(), list: found.map(s => ({ id: s.name.split(".")[0]!, name: s.name, capability: s.capability, url: viaLocal(s.url), ensUrl: s.url, ensStatus: s.status, ensScore: s.score, price: s.price, payTo: s.payTo, method: s.method || undefined, body: s.body ? JSON.parse(s.body) : undefined, operator: s.operator || undefined })) };
     return cache.list;
   } catch (e) {
     console.warn(`ENS discovery failed (${(e as Error).message}); using fallback list`);

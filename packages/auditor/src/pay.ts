@@ -18,7 +18,7 @@ export type CallSpec = { method?: string; body?: unknown };
 export async function buy(url: string, spec: CallSpec = {}): Promise<Purchase> {
   // Read the price quote first (free 402 response): payTo, amount, and what the seller promises to return.
   const method = spec.method ?? "GET";
-  const init = (body: unknown): RequestInit => (method === "GET" ? { method } : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  const init = (body: unknown): RequestInit => ({ ...(method === "GET" ? { method } : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) }), signal: AbortSignal.timeout(35_000) });
   const quote = await fetch(url, init(spec.body));
   let payTo: string | undefined, amount: string | undefined, asset: string | undefined, quoteNetwork: string | undefined, expectKeys: string[] | undefined, maxTimeoutSeconds: number | undefined;
   let body = spec.body;
@@ -51,7 +51,7 @@ export async function buy(url: string, spec: CallSpec = {}): Promise<Purchase> {
 /** Read a seller's free 402 price quote without paying (used to refuse orders we cannot afford or reach). */
 export async function readQuote(url: string, spec: CallSpec = {}) {
   const method = spec.method ?? "GET";
-  const r = await fetch(url, method === "GET" ? { method } : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(spec.body ?? {}) });
+  const r = await fetch(url, { ...(method === "GET" ? { method } : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(spec.body ?? {}) }), signal: AbortSignal.timeout(15_000) });
   const pr = r.headers.get("PAYMENT-REQUIRED");
   if (r.status !== 402 || !pr) return { status: r.status };
   const req = JSON.parse(Buffer.from(pr, "base64").toString("utf8")) as { accepts: { payTo: string; amount: string; asset: string; network: string }[] };

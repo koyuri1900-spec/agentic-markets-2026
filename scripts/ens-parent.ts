@@ -9,7 +9,7 @@ const pk = process.env.SEPOLIA_PRIVATE_KEY!;
 const account = privateKeyToAccount((pk.startsWith("0x") ? pk : `0x${pk}`) as Hex);
 const chain = addEnsContracts(sepolia);
 const wallet = createWalletClient({ account, chain, transport: http(RPC) });
-const sellers = process.argv[2] ?? "weather,bad";
+const sellers = process.argv[2] ?? "weather,bad,h402-search,h402-extract";
 const hash = await setRecords(wallet, {
   name: process.env.ENS_REGISTERED!,
   resolverAddress: process.env.ENS_RESOLVER as Address,

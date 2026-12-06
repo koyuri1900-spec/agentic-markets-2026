@@ -63,17 +63,17 @@
 ## 場面5（2:25〜2:50）ENS の判定
 **画面：** ENS アプリで `bad.mysteryshopper-x402.eth` のテキスト記録を見せる（agentmarket.verdict = overpriced）。ENS アプリで表示できない場合は、実況ページのカードの「ENS verdict: overpriced」を指せばよい。
 
-> Nobody is banned. The auditor writes a cost verdict into each seller's own ENS record: fair, or overpriced.
+> Nobody is banned. The auditor writes a cost verdict into each seller's entry in its ENS directory: fair, or overpriced.
 > Any agent that resolves this name can compare the real cost, without trusting me. A bad seller simply loses its buyers.
 
-（訳：誰も追放はしない。調査員は売り手自身の ENS 記録に「適正」か「割高」かの判定を書く。この名前を引いた AI は誰でも、私を信用せずに実質の値段を比べられる。悪い売り手は、ただ客を失っていく。）
+（訳：誰も追放はしない。調査員は ENS の名簿にある各売り手の記録に「適正」か「割高」かの判定を書く。この名前を引いた AI は誰でも、私を信用せずに実質の値段を比べられる。悪い売り手は、ただ客を失っていく。）
 
 ## 場面6（2:50〜3:15）お金の流れと締め
 **画面：** 概要ページ `localhost:4000/`（収支と、買い方のコード例）。
 
-> The auditor earns by selling trust reports to other agents, for 0.002 USDC, also through x402.
+> Other agents can order an audit of any x402 seller for 0.02 USDC. The auditor buys from that seller, grades it, and returns an on-chain certificate. It takes a job, pays another agent for part of it, and keeps the margin.
 > Weather is just the test bench. The auditor already buys and checks real sellers from another team in this hackathon — and every audit is real revenue for them.
 > Trust between agents should come from paid, public evidence — not from ratings.
 > Thank you.
 
-（訳：調査員は、他の AI に信用レポートを 0.002 USDC で売って稼ぐ。これも x402。天気は試験台にすぎず、すでにこの大会の他のチームの売り手も実際に買って調べている。その支払いは彼らの本物の収入になる。AI 同士の信頼は、評価の星ではなく、お金を払った公開の証拠から生まれるべきだ。ありがとうございました。）
+（訳：他の AI は、どの x402 の売り手についても 0.02 USDC で検査を注文できる。調査員はその売り手から買って採点し、台帳上の証明書を返す。仕事を受け、一部を他の AI に払い、差額を得る。天気は試験台にすぎず、すでにこの大会の他のチームの売り手も実際に買って調べている。その支払いは彼らの本物の収入になる。AI 同士の信頼は、評価の星ではなく、お金を払った公開の証拠から生まれるべきだ。ありがとうございました。）

@@ -15,11 +15,14 @@ export async function finishRound(sellers: Seller[], waitMs = 6000) {
   if (process.env.ENS_WRITE !== "0") {
     for (const s of sellers) {
       const r = reps.find(x => x.seller === s.name);
-      if (!r || r.status === s.ensStatus) continue;
+      if (!r) continue;
+      const stale = s.ensScore === undefined || Math.abs(Number(s.ensScore) - r.score) >= 0.005;
+      if (r.status === s.ensStatus && !stale) continue;
       const c: EnsChange = { seller: s.name, from: s.ensStatus || "-", to: r.status, score: r.score };
       try {
         c.link = `https://sepolia.etherscan.io/tx/${await writeVerdict(s.name, r.status, r.score, r.effectivePriceUsdc)}`;
         s.ensStatus = r.status;
+        s.ensScore = String(r.score);
       } catch (e) {
         c.error = (e as Error).message;
       }

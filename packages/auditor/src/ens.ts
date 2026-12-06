@@ -11,7 +11,7 @@ const RPC = process.env.SEPOLIA_RPC ?? "https://ethereum-sepolia-rpc.publicnode.
 export const ENS_PARENT = process.env.ENS_REGISTERED ?? "mysteryshopper-x402.eth";
 const pub = createPublicClient({ chain: sepolia, transport: http(RPC) });
 
-export type EnsSeller = { name: string; capability: string; url: string; payTo: string; price: string; status: string; method: string; body: string; operator: string };
+export type EnsSeller = { name: string; capability: string; url: string; payTo: string; price: string; status: string; score?: string; method: string; body: string; operator: string };
 
 const text = (name: string, key: string) => pub.getEnsText({ name: normalize(name), key }).then(v => v ?? "");
 
@@ -21,10 +21,10 @@ export async function discoverSellers(parent = ENS_PARENT): Promise<EnsSeller[]>
   return Promise.all(
     list.map(async label => {
       const name = `${label}.${parent}`;
-      const [capability, url, payTo, price, verdict, method, body, operator] = await Promise.all(
-        ["agentmarket.capability", "agent-endpoint[web]", "agentmarket.payto", "agentmarket.price", "agentmarket.verdict", "agentmarket.method", "agentmarket.body", "agentmarket.operator"].map(k => text(name, k)),
+      const [capability, url, payTo, price, verdict, method, body, operator, score] = await Promise.all(
+        ["agentmarket.capability", "agent-endpoint[web]", "agentmarket.payto", "agentmarket.price", "agentmarket.verdict", "agentmarket.method", "agentmarket.body", "agentmarket.operator", "agentmarket.score"].map(k => text(name, k)),
       );
-      return { name, capability, url, payTo, price, status: verdict, method, body, operator };
+      return { name, capability, url, payTo, price, status: verdict, score: score || undefined, method, body, operator } as EnsSeller;
     }),
   );
 }

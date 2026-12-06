@@ -25,6 +25,7 @@ const topic = need("HCS_TOPIC_ID");
 
 const resourceServer = new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR_URL })).register(NETWORK, new ExactHederaScheme());
 const app = express();
+app.set("trust proxy", true); // behind the public tunnel: advertise https URLs in the 402 quote
 app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
 // Free summary for the public page: status only; the detailed score and evidence are the paid report.
 app.get("/page-data", async (_req, res) => {
@@ -33,7 +34,7 @@ app.get("/page-data", async (_req, res) => {
   res.json({ topic, ledger: await buildLedger(), sellers: reps.map(({ seller, status, audits, passed, lossUsdc, priceUsdc, effectivePriceUsdc }) => ({ seller, status, audits, passed, lossUsdc, priceUsdc, effectivePriceUsdc })) });
 });
 
-app.get("/health", (_req, res) => res.json({ ok: true, agent: "auditor", payTo, reportPrice: PRICE }));
+app.get("/health", (_req, res) => res.set("Access-Control-Allow-Origin", "*").json({ ok: true, agent: "auditor", payTo, reportPrice: PRICE }));
 // Free: which sellers are covered (names only). The scores themselves are the paid product.
 app.get("/sellers", async (_req, res) => res.json({ sellers: (await loadSellers()).map(s => ({ name: s.name, capability: s.capability })), report: `/report?seller=<name>`, price: PRICE, network: NETWORK }));
 // Free: full transparency of the auditor's own economics and its public evidence trail.
@@ -54,16 +55,22 @@ app.get("/live/state", async (_req, res) => {
 
 const COOLDOWN_MS = Number(process.env.LIVE_COOLDOWN_SEC ?? 60) * 1000; // each round spends real testnet funds
 let running = false, lastRun = 0;
+// a daily cap, so a crawler or a stuck button cannot drain the auditor's testnet funds
+const DAILY_CAP = Number(process.env.LIVE_DAILY_CAP ?? 40);
+let day = "", roundsToday = 0;
 app.get("/live/run", async (req, res) => {
   res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
   const send = (e: Step | Record<string, unknown>) => res.write(`data: ${JSON.stringify(e)}
 
 `);
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== day) { day = today; roundsToday = 0; }
+  if (roundsToday >= DAILY_CAP) { send({ step: "busy", waitSec: null, capped: true }); return res.end(); }
   if (running || Date.now() - lastRun < COOLDOWN_MS) {
     send({ step: "busy", waitSec: running ? null : Math.ceil((lastRun + COOLDOWN_MS - Date.now()) / 1000) });
     return res.end();
   }
-  running = true; lastRun = Date.now();
+  running = true; lastRun = Date.now(); roundsToday++;
   try {
     const sellers = await loadSellers();
     send({ step: "start", sellers: sellers.map(s => s.name), spot: SPOT });
@@ -90,7 +97,8 @@ app.use(
 app.get("/report", async (req, res) => {
   const seller = String(req.query.seller ?? "");
   const records = (await readRecords()).filter(r => canonical(r.seller) === canonical(seller));
-  if (!records.length) return res.json({ seller, status: "unknown", note: "no paid audits yet" });
+  // 4xx answers are not settled by x402, so nobody pays for a report about a seller we never audited
+  if (!records.length) return res.status(404).json({ seller, error: "no audits of this seller yet: order one at /audit", directory: "/sellers" });
   const sellers = await loadSellers();
   const capOf = (n: string) => sellers.find(s => s.name === n)?.capability;
   const rep = computeReputation(await readRecords(), capOf).find(r => r.seller === canonical(seller))!;

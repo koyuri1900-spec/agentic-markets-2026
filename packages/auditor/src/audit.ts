@@ -69,6 +69,12 @@ export async function auditSeller(s: Seller, emit: (e: Step) => void = () => {},
       checks = gradeGeneric(p.status, p.body, p.ms, true, p.expectKeys, p.maxTimeoutSeconds, test?.expect);
     }
     if (p.payTo && p.amount) checks.push(await chargedAsQuoted(p.payTx, p.payTo, p.amount, p.asset));
+    if (s.payTo || s.price) {
+      // ENS is the seller's published identity: the quote must pay the account and ask the price listed there
+      const listed = s.price ? Math.round(parseFloat(s.price) * 1e6) : undefined;
+      const payOk = !s.payTo || s.payTo === p.payTo, priceOk = listed === undefined || Number.isNaN(listed) || String(listed) === String(p.amount);
+      checks.push({ name: "matches ENS", pass: payOk && priceOk, detail: payOk && priceOk ? `pays ${p.payTo} at ${p.amount} as listed in ENS` : `ENS lists ${s.payTo ?? "?"} at ${s.price ?? "?"}, quote asked ${p.amount} to ${p.payTo}` });
+    }
     const fails = checks.filter(c => !c.pass).map(c => c.name);
     emit({ step: "graded", seller: s.name, ok: fails.length === 0, checks });
     const rec: AuditRecord = {

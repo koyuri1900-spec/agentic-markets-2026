@@ -4,7 +4,7 @@
 
 Built solo for ETHGlobal **Agentic Markets** (Dec 2026). Tracks: **Hedera** (x402 payments, HCS, agent revenue) and **ENS** (agent discovery and status).
 
-- Live demo: the public URL is written in the ENS record `agent-endpoint[web]` of `auditor.mysteryshopper-x402.eth` (Sepolia, ENSv2), and in the submission form.
+- Live demo: **https://koyuri1900-spec.github.io/agentic-markets-2026/** — a static page that resolves the ENS record `agent-endpoint[web]` of `auditor.mysteryshopper-x402.eth` (Sepolia, ENSv2) in your browser and links to the running auditor. The auditor runs on the author's PC behind a Cloudflare tunnel whose address changes on restart; it rewrites its own ENS record each time, so the ENS name is the stable address.
 - Watch it work: `<public URL>/live.html` — press **Run one audit round** and every step streams to the page.
 
 ## The problem
@@ -18,8 +18,13 @@ Agent marketplaces let anyone sell an API behind an x402 paywall. A buying agent
 3. **Check (deterministic).** Weather sellers are asked about **a different random place in Japan for every audit** (a JMA AMeDAS station reporting right now, with a small random offset), so a seller cannot spot the auditor by its question; the answer is compared with that station's official observation from the Japan Meteorological Agency — paid, delivered, latency ≤ 5 s, temperature within ±3 °C, wind within ±12 km/h. **Any other x402 seller** (e.g. another team's search API): paid, **charged exactly the quoted amount** (checked on the mirror node), delivered, latency ≤ 10 s, and the answer has the fields its own x402 bazaar listing advertises. **No AI decides pass/fail.**
 4. **Record (HCS).** Each audit is a message on HCS topic `0.0.11708215` with the x402 payment transaction id, the seller's answer and the reference value. Only messages paid by the auditor account count, so anyone can recompute every score from the public mirror node. After each round the auditor also publishes **its own books** (revenue from others, audit spend, fees, own funding) on the same topic.
 5. **Score and price.** Score = recency-weighted (passed + 1) / (audits + 2). We also publish the **real cost of one good answer = list price ÷ score**. The "cheap" bad seller lists at 0.0005 USDC but really costs ~0.004 USDC per good answer — 3–4× the honest seller.
-6. **Write a cost verdict to ENS.** Nobody is banned. After ≥ 4 audits each seller gets `agentmarket.verdict` = `fair` or `overpriced` (real cost more than 2× the cheapest real cost among sellers of the same capability), plus `agentmarket.score` and `agentmarket.effective-price`, on its own ENS subname. Before that it is `probation`. Any agent resolving the name can compare real costs without trusting us; a bad seller leaves the market naturally because nobody rational buys it.
-7. **Sell trust reports (x402).** `GET /report?seller=<ens name>` costs 0.002 USDC and returns score, status, real cost, the last audits and links to the evidence. This is how the auditor earns: it is paid by other agents that want to avoid bad sellers.
+6. **Write a cost verdict to ENS.** Nobody is banned. After ≥ 4 audits each seller gets `agentmarket.verdict` = `fair` or `overpriced` (real cost more than 2× the cheapest real cost among sellers of the same capability), plus `agentmarket.score` and `agentmarket.effective-price`, on the seller's entry in the auditor's ENS directory (subnames of `mysteryshopper-x402.eth`, owned by the auditor's key; other teams' sellers are listed there, they did not have to register anything). Before that it is `probation`. Any agent resolving the name can compare real costs without trusting us; a bad seller leaves the market naturally because nobody rational buys it.
+7. **Take audit orders (x402) — the main product.** `GET /audit?url=<https x402 endpoint>` (or `?seller=<ens name>`, optional `method`, `capability`, `body`) costs **0.02 USDC**. The auditor reads the seller's quote (must be Hedera testnet USDC, at most 0.015), buys from it as a normal customer, grades the answer, records it on HCS and returns the checks, the HashScan payment link and the HCS sequence number — a shareable, on-chain certificate. It takes a job, subcontracts part of it to another agent and keeps the margin. If the seller cannot be audited the answer is 4xx and x402 does not charge the caller.
+8. **Sell trust reports (x402).** `GET /report?seller=<ens name>` costs 0.002 USDC: score, verdict, real cost, the last audits and links to the evidence (404, and no charge, for a seller never audited).
+
+## Checks for any seller
+
+paid · charged exactly as quoted (mirror node) · quote matches the payTo and price listed in ENS · delivered · in the time the seller itself promises in its quote (`maxTimeoutSeconds`, at most 30 s) · has the fields its own x402 bazaar listing advertises · for search sellers, a rotating known test question whose answer must mention the topic · a seller that cannot be bought from at all (no quote, server error) is recorded as `unavailable` without a payment. Money "lost" counts only answers that were missing or wrong, not slow ones. A perfect seller's score approaches ~0.92 (prior plus recency decay), so even an honest seller's real cost is shown ~9 % above list.
 
 ## Real sellers from other teams
 
@@ -48,9 +53,11 @@ One process on one public gateway: `/` overview and economics, `/live.html` live
 
 | | |
 |---|---|
-| Cost of one audit | the seller's price (0.0005–0.001 USDC) + one HCS message (~0.005 HBAR) |
-| Price of one report | 0.002 USDC |
-| Break-even | about 1 report sold per 2 audits |
+| Price of one audit order | 0.02 USDC |
+| Cost of one audit | the seller's price (our demo sellers 0.0005–0.001 USDC; h402 0.01 USDC) + one HCS message (~0.005 HBAR) |
+| Margin per order | 0.005–0.0195 USDC, depending on the seller's price |
+| Price of one report | 0.002 USDC (pure margin: it re-uses audits already on HCS) |
+| Audits paid for by the auditor itself | the free public rounds on `/live.html` (capped per day); this is the marketing cost |
 | Revenue from other agents so far | shown live on `/` (the auditor never counts its own funding as revenue) |
 
 ## How to run

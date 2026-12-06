@@ -46,7 +46,7 @@
   <div class="cols" id="sellers"></div>
 
   <h2>Recent paid audits on Hedera<span class="ja">これまでの調査記録（HCS）</span></h2>
-  <div class="wrap"><table><thead><tr><th>#</th><th>Seller</th><th>Result</th><th>Seller said<br><span class="ja">売り手の答え</span></th><th>Official observation<br><span class="ja">本物の値（気象庁）</span></th><th>Time</th><th>Payment</th></tr></thead><tbody id="recent"></tbody></table></div>
+  <div class="wrap"><table><thead><tr><th>#</th><th>Seller</th><th>Result</th><th>Seller said<br><span class="ja">売り手の答え</span></th><th>Official observation<br><span class="ja">本物の値（気象庁）</span></th><th>Response time</th><th>Payment</th></tr></thead><tbody id="recent"></tbody></table></div>
   <p class="meta" id="topic"></p>
   <h2>Event log<span class="ja">動きの記録</span></h2>
   <div class="card" id="log">—</div>
@@ -56,7 +56,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const usdc = units => (Number(units)/1e6).toString();
 const short = s => s.length > 34 ? s.slice(0, 18) + '…' + s.slice(-10) : s;
-const JA = { paid:'支払い', delivered:'答えが届いた', latency:'速さ', temperature:'気温', wind:'風速', 'as advertised':'宣伝どおり', 'charged as quoted':'見積もりどおりの請求', relevant:'質問に合った答え', available:'買えたか' };
+const JA = { paid:'支払い', delivered:'答えが届いた', latency:'速さ', temperature:'気温', wind:'風速', 'as advertised':'宣伝どおり', 'charged as quoted':'見積もりどおりの請求', relevant:'質問に合った答え', available:'買えたか', 'matches ENS':'ENS の登録どおり' };
 let state = null; const live = {}; // per-seller step list during a run
 
 function stepsHtml(name) {
@@ -92,7 +92,7 @@ function renderRecent() {
 }
 async function refresh() {
   try { state = await (await fetch('live/state')).json(); }
-  catch { $('run').disabled = true; $('hint').innerHTML = '<b class="fail">Server is not running. サーバーが止まっています。「実験ページを開く.cmd」をダブルクリックしてください。</b>'; return; }
+  catch { $('run').disabled = true; $('hint').innerHTML = '<b class="fail">Server is not reachable right now. Please try again in a minute.</b>'; return; }
   renderSellers(); renderRecent();
   const b = $('run');
   if (!b.dataset.running) {
@@ -110,7 +110,7 @@ $('run').onclick = () => {
   es.onmessage = m => {
     const e = JSON.parse(m.data);
     switch (e.step) {
-      case 'busy': log(e.waitSec ? `please wait ${e.waitSec}s` : 'another round is running'); break;
+      case 'busy': es.close(); delete b.dataset.running; log(e.capped ? 'daily limit of public rounds reached (protects the testnet funds); come back tomorrow' : e.waitSec ? `please wait ${e.waitSec}s` : 'another round is running'); refresh(); break;
       case 'start': log(`round started: ${e.sellers.join(', ')}`); break;
       case 'discover': push(e.seller, '1', 'wait', `Found in ENS <span class="ja">ENS で発見</span><br><span class="meta">${esc(e.price || '')} → ${esc(e.payTo || '')}</span>`); log(`${e.seller}: found in ENS`); break;
       case 'unpaid': push(e.seller, '!', 'fail', e.unavailable ? `Seller unavailable (HTTP ${e.status}): nothing paid, recorded as a failed audit <span class="ja">売り手が応答せず。払わずに不合格として記録</span>` : `No payment settled (HTTP ${e.status}) — not recorded`); break;

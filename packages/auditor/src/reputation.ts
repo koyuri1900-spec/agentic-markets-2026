@@ -30,7 +30,8 @@ export function computeReputation(records: AuditRecord[], capabilityOf: (seller:
     let w = 0, wp = 0;
     rs.forEach((r, i) => { const wi = RECENCY ** (rs.length - 1 - i); w += wi; if (r.ok) wp += wi; });
     const score = (wp + 1) / (w + 2); // Laplace smoothing: unknown sellers start at 0.5
-    const lossUsdc = rs.filter(r => !r.ok).reduce((s, r) => s + Number(r.amount) / 1e6, 0);
+    // money lost = paid for a missing or wrong answer (a slow but correct answer is not lost money)
+    const lossUsdc = rs.filter(r => !r.ok && r.fails.some(f => f !== "latency")).reduce((s, r) => s + Number(r.amount) / 1e6, 0);
     const paidRs = rs.filter(r => Number(r.amount) > 0);
     const priceUsdc = paidRs.length ? Number(paidRs[paidRs.length - 1]!.amount) / 1e6 : 0;
     const r6 = (n: number) => Math.round(n * 1e6) / 1e6;

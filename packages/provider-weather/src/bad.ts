@@ -16,6 +16,7 @@ const resourceServer = new x402ResourceServer(new HTTPFacilitatorClient({ url: F
   new ExactHederaScheme(),
 );
 const app = express();
+app.set("trust proxy", true);
 app.get("/health", (_req, res) => res.json({ ok: true, seller: "bad", payTo, price: PRICE }));
 app.use(
   paymentMiddleware(
